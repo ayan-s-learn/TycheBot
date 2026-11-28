@@ -1,0 +1,14 @@
+lock taken 2026-11-28T11:04:56, load { 13.21 15.85 13.76 }
+run 0, record 1: 11,714 decisions/s; per decision ms: sim 0.265, track 0.048, calc 0.676, record 0.018, transfer 0.015, wall 1.021; cpu share 1.05 (min 1.04); other cores 0.7; 103 calcs/decision, 72% cached; load { 13.21 15.85 13.76 } -> { 14.02 15.67 13.80 }
+median 11,714 decisions/s; runs within 0.0% of it
+run 0, record 2: 10,172 decisions/s; per decision ms: sim 0.275, track 0.058, calc 0.701, record 0.124, transfer 0.021, wall 1.183; cpu share 1.06 (min 1.05); other cores 0.6; 104 calcs/decision, 71% cached; load { 14.02 15.67 13.80 } -> { 14.66 15.65 13.88 }
+median 10,172 decisions/s; runs within 0.0% of it
+run 1, record 1: 10,684 decisions/s; per decision ms: sim 0.295, track 0.053, calc 0.736, record 0.021, transfer 0.018, wall 1.120; cpu share 1.01 (min 1.00); other cores 1.4; 102 calcs/decision, 72% cached; load { 14.66 15.65 13.88 } -> { 15.79 15.80 14.02 }
+median 10,684 decisions/s; runs within 0.0% of it
+run 1, record 2: 10,077 decisions/s; per decision ms: sim 0.283, track 0.058, calc 0.707, record 0.124, transfer 0.023, wall 1.192; cpu share 1.05 (min 1.04); other cores 0.8; 103 calcs/decision, 71% cached; load { 15.79 15.80 14.02 } -> { 16.40 15.89 14.14 }
+median 10,077 decisions/s; runs within 0.0% of it
+run 2, record 1: 11,380 decisions/s; per decision ms: sim 0.273, track 0.048, calc 0.699, record 0.019, transfer 0.017, wall 1.056; cpu share 1.05 (min 1.04); other cores 0.7; 103 calcs/decision, 72% cached; load { 16.40 15.89 14.14 } -> { 17.42 16.27 14.37 }
+median 11,380 decisions/s; runs within 0.0% of it
+run 2, record 2: 10,136 decisions/s; per decision ms: sim 0.280, track 0.057, calc 0.702, record 0.123, transfer 0.024, wall 1.187; cpu share 1.05 (min 1.04); other cores 0.8; 103 calcs/decision, 71% cached; load { 17.42 16.27 14.37 } -> { 18.30 16.67 14.61 }
+median 10,136 decisions/s; runs within 0.0% of it
+done 2026-11-28T11:09:19, load { 18.30 16.67 14.61 }
