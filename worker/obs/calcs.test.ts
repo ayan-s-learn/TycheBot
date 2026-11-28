@@ -107,7 +107,7 @@ test('calcs on the prior match the calc run on the prior set, on the sim state',
 		});
 	}
 	assert.ok(calcs > 50_000, `${calcs} calcs`);
-	assert.ok(differ / calcs < 0.001, `${differ} of ${calcs} differ:\n${examples.join('\n')}`);
+	assert.equal(differ, 0, `${differ} of ${calcs} differ:\n${examples.join('\n')}`);
 	const lastWrong = [...last.values()].filter(x => x).length;
 	console.log(`${differ} of ${calcs} nonzero calcs differ; the prior set isn't the true set for ${notTrue} of ${mons} ` +
 		`(opposing mon, decision) pairs (${(100 * notTrue / mons).toFixed(1)}%; its item, ability or moves for ${notCombo}), ` +

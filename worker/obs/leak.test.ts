@@ -1,14 +1,15 @@
 // The hidden-content leak test (plan.md, Phase 1 exit: Leak tests), on record version 2. Its three parts:
 // - the builder takes no opposing sets: its constructor's types (below, checked by tsc);
 // - every record rebuilt from the logged player stream and requests, the player's own team and the library alone
-//   is bit-identical to the env's;
+//   is bit-identical to the env's, where the logged lines are checked against the player's channel extracted
+//   from the battle's full log, so a leak in what the env feeds the builder fails too;
 // - paired games that differ only in hidden opposing content give bit-identical records until the player's
 //   streams differ.
 // The tensorizer's part (bit-identical records give bit-identical tensors) is tyche/obs/test_obs.py.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { drawGame, type GameSpec, loadPool, SIDES, seedOf } from '../sim/battles.ts';
-import { Dex, PRNG, Teams, toID } from '../sim/showdown.ts';
+import { Dex, extractChannelMessages, PRNG, Teams, toID } from '../sim/showdown.ts';
 import { randomLegal, step } from '../skeleton/drive.ts';
 import { Env, type Slot } from '../skeleton/env.ts';
 import { Builder, type Entry } from './builder.ts';
@@ -41,6 +42,20 @@ function rebuild(side: 0 | 1, own: PokemonSet[], transcript: Entry[]) {
 	}
 	return out;
 }
+/**
+ * Asserts that the lines a builder was fed are the player's own channel of the battle's log, extracted here
+ * independently of the env (`|t:|` clock lines left out, as the builder leaves them out). The game's last update
+ * comes after the last decision, so it is never fed: the fed lines are the channel up to there.
+ */
+function checkStream(slot: Slot, side: 0 | 1) {
+	const id = (side + 1) as 1 | 2;
+	const channel = extractChannelMessages(slot.game.battle.log.join('\n'), [id])[id]
+		.flatMap(c => c.split('\n')).filter(l => l.startsWith('|') && !l.startsWith('|t:|'));
+	const fed = slot.players[side].builder!.transcript!.filter((e): e is string => typeof e === 'string' && !e.startsWith('|request|'));
+	assert.ok(fed.length > 0 && channel.length - fed.length < 100, `game ${slot.id} ${SIDES[side]}: ${fed.length} lines fed of ${channel.length}`);
+	assert.deepEqual(fed, channel.slice(0, fed.length), `game ${slot.id} ${SIDES[side]}: the builder was fed other lines than its channel`);
+}
+
 const same = (a: Int32Array, b: Int32Array) => Buffer.compare(Buffer.from(a.buffer, a.byteOffset, a.byteLength), Buffer.from(b.buffer, b.byteOffset, b.byteLength)) === 0;
 
 /** Plays env to the end with actions drawn per (tag, side, nth decision of that side), so equal masks give equal actions. */
@@ -67,6 +82,7 @@ test('every record rebuilds bit for bit from the player stream, own team and lib
 	let games = 0, rebuilt = 0;
 	const onEnd = (slot: Slot) => {
 		for (const side of [0, 1] as const) {
+			checkStream(slot, side);
 			const key = `${slot.id}/${side}`;
 			const got = rebuild(side, slot.game.sets[side], slot.players[side].builder!.transcript!);
 			const want = records.get(key) ?? [];
@@ -150,7 +166,11 @@ test('paired games differing only in hidden opposing content give bit-identical 
 					let transcript: Entry[] = [];
 					const env = new Env({
 						worker: 0, battles: 1, seed: 0, pool: [], turnCap: 300, record: 2, library: LIBRARY, transcripts: true,
-						games: id => id === 0 ? spec : null, onEnd: slot => transcript = slot.players[0].builder!.transcript!,
+						games: id => id === 0 ? spec : null,
+						onEnd: slot => {
+							checkStream(slot, 0); // so the stopping point below is p1's own stream
+							transcript = slot.players[0].builder!.transcript!;
+						},
 					});
 					play(env, `leak-pair-actions ${name} ${pairs}`, records);
 					return { transcript, records: records.get('0/0')! };

@@ -1,7 +1,8 @@
 """Env decisions/s end to end, at record version 1 or 2: a copy of tyche/skeleton/bench.py with `--record`. Node
 workers play battles with tracking and the 288 calcs (version 2: on D7's prior, with the full first-cut record), and
 this process answers every batch with random legal actions, so no learner bounds the rate. Runs with the same
-`--start` play the same games at either version, since equal masks get equal random actions.
+`--start` use the same seeds and teams at either version; the actions come from one generator in batch-arrival order
+across workers, so the games themselves differ.
 
 Each run starts fresh workers, warms up, then opens a window: each worker resets its counters on its next actions
 frame, and the run stops after `seconds`. It writes one JSON line per run:

@@ -56,6 +56,19 @@
 
 ## Progress
 
+### 2026-11-28, session 1: review pass 1 fixed
+
+State: done
+Verified: `tsc -p tsconfig.json`, `node --test 'worker/**/*.test.ts'` (23) and `uv run pytest` (14) pass on the branch head.
+Fixes from review pass 1 (Opus, high), each in Result:
+- Skill Swap: Showdown writes `-activate|SOURCE|Skill Swap|...` with no `move:` prefix, so the builder never saw it, and it looked only at an opposing subject. Now both mons are marked replaced and each one's pre-swap ability is taken as its base; Mummy and Lingering Aroma likewise. Scripted test, both directions, which fails without the fix.
+- Leak test: the logged lines must match the player's channel extracted from the battle's full log. Before, a wrong channel fed by the env passed.
+- `calcs.test.ts` asserts 0 differences, not under 0.1%.
+- `record.test.ts` checks the field, side conditions, the actives' volatiles, types and boosts, and event HP signs against the sim.
+- Docs: the bench plays the same seeds and teams at either version, not the same games; `EnvConfig.games` returning undefined now closes a slot; the constructor type can't tell own sets from the opponent's; Hidden Power types merge in combination keys (none in v0).
+Pending: review pass 2.
+Next: pass 2 when the user asks; then the `Reviewed:` line.
+
 ### 2026-11-28, session 1: done
 
 State: done
@@ -73,7 +86,7 @@ Verified: inputs exist at 02a09d0 (pool v1, library v0, T09's worker, T07's toke
 
 ## Result
 
-**Record version 2 is built and passes the leak test, and no stop condition was hit.** At 12 worker processes the env runs **10,136 decisions/s on version 2, 1.19 ms per decision per process** (median of 3 runs within 0.6%), against 11,380 (1.06 ms; within 6.1%) on version 1 for the same games. The difference, +0.13 ms, is mostly record building. That is ~5.3× T07's 33-token learner estimate: D7's calc revisit trigger (~6.3 ms) doesn't fire, and the env isn't within D10's ~3× (~2.1 ms), so collection stays synchronous. Both verdicts are provisional, as in T09 (Cost). On v1's training teams no opposing mon lacked a consistent library set once an Air Balloon bug was fixed, and 0 of 130,837 nonzero calcs differ from calcs on the prior set.
+**Record version 2 is built and passes the leak test, and no stop condition was hit.** At 12 worker processes the env runs **10,136 decisions/s on version 2, 1.19 ms per decision per process** (median of 3 runs within 0.6%), against 11,380 (1.06 ms; within 6.1%) on version 1 with the same seeds and teams. The difference, +0.13 ms, is mostly record building. That is ~5.3× T07's 33-token learner estimate: D7's calc revisit trigger (~6.3 ms) doesn't fire, and the env isn't within D10's ~3× (~2.1 ms), so collection stays synchronous. Both verdicts are provisional, as in T09 (Cost). On v1's training teams no opposing mon lacked a consistent library set once an Air Balloon bug was fixed, and 0 of 130,837 nonzero calcs differ from calcs on the prior set.
 
 What was built is in [env-workers](../../docs/areas/env-workers.md) (Record, version 2; Tensors; Leak test). All figures: 2026-11-28, M4 Max, Showdown 29f2d99, Node 24.22.3, pool v1's 40 training teams, library v0, random legal actions.
 
@@ -82,7 +95,7 @@ What was built is in [env-workers](../../docs/areas/env-workers.md) (Record, ver
 All three parts pass, as tests (`worker/obs/leak.test.ts`, `tyche/obs/test_obs.py`). The counts here and below are what the test run on the branch head prints:
 
 - **Constructor:** `Builder(side, own sets, library, tally)`; a call passing opposing sets fails `tsc` (`@ts-expect-error` in `leak.test.ts`).
-- **Rebuilt from the stream:** 12,255 records from 100 full games, all bit-identical.
+- **Rebuilt from the stream:** 12,255 records from 100 full games, all bit-identical. Each game's logged lines match the player's channel extracted from the battle's full log (added after review pass 1).
 - **Paired games,** one opposing mon changed, p1's records compared up to the first line where p1's streams differ (`|t:|` clock lines left out):
 
 | Variant | Pairs | Decisions compared | Of them after turn 1 |
@@ -97,18 +110,20 @@ All three parts pass, as tests (`worker/obs/leak.test.ts`, `tyche/obs/test_obs.p
 
   The test caps it at 6 pairs per variant (5 for the forme, since v1's training teams have 5 Urshifu-Rapid-Strike), so this part is small. The forme and spread changes diverge soonest, at about 10 and 13 decisions per pair; a spread change shows at the first damage line, as the brief expected.
 - **Tensors:** bit-identical records give bit-identical tensors, record order doesn't leak between records, and the input isn't changed.
-- **Power:** planting the true opposing item into the record by hand (a one-off edit to `builder.ts` and `env.ts`, reverted) made the rebuild fail at decision 0 and the paired item variant fail at its first decision.
+- **Power,** one-off edits, reverted:
+  - Planting the true opposing item into the record made the rebuild fail at decision 0 and the paired item variant fail at its first decision.
+  - Feeding p1 Showdown's omniscient channel (review pass 1's plant, in `worker/sim/battles.ts`) passed both stream parts before the channel check; with it, both fail.
 
 ### Records against the sim, and calcs on the prior
 
-- **Records** (`worker/obs/record.test.ts`, 12 random games, 2,076 records): 7,348 PP checks, and 4,539 opposing items, 3,642 abilities and 17,613 moves the record calls revealed, all as the sim holds them; fainted opposing mons' abilities are skipped (env-workers.md, Gotchas: a fainted Mega reverts). `noPrior` is 0.
-- **Calcs on the prior** (`worker/obs/calcs.test.ts`, 8 random games): **0 of 130,837 nonzero calcs differ** from calcs on the prior set the builder chose, with everything the player sees taken from the sim instead of the tracker. The choice of set is tested apart (`prior.test.ts`).
+- **Records** (`worker/obs/record.test.ts`, 12 random games, 2,076 records): 7,348 PP checks, and 4,539 opposing items, 3,642 abilities and 17,613 moves the record calls revealed, all as the sim holds them; fainted opposing mons' abilities are skipped (env-workers.md, Gotchas: a fainted Mega reverts). Since review pass 1 it also checks weather, terrain, Trick Room, hazards and screens (387 records with weather or terrain, 1,473 hazards), the actives' volatiles, types and boosts (198 volatiles), and the sign of 7,174 damage and heal events. `noPrior` is 0. Two scripted games cover an item handed over by Trick and Skill Swap from either side.
+- **Calcs on the prior** (`worker/obs/calcs.test.ts`, 8 random games): **0 of 130,837 nonzero calcs differ** from calcs on the prior set the builder chose, with everything the player sees taken from the sim instead of the tracker; the test asserts 0. It goes through the same `Calcs.compute`, so it checks the calc inputs; the choice of set is tested apart (`prior.test.ts`).
 - **The prior set isn't the true set** for 3,764 of 5,574 (opposing mon, decision) pairs (67.5%), counting spread and nature; its item, ability or moves differ for 2,916 (52.3%). At each mon's last decision of its game, 69 of 132 (52%).
 - **No consistent set on training teams:** two of the first three timed version 2 runs counted one mon each. The cause: Showdown announces an Air Balloon (`-item` with no `[from]`) before the line that hands it over by Trick, so the builder took a tricked balloon as the mon's own item. Items shown without `[from]` now count only at the next build, unless a hand-over came first. After the fix: 0 in 11,206 random games (scratch runs of 3,203 and 8,003 games, not kept), 0 in the final timed runs, and a scripted Trick case in `record.test.ts` that fails without the fix.
 
 ### Cost
 
-`tyche/obs/bench.py` (a copy of T09's with `--record`), 12 workers of 32 battles, Python answering at random, 10 s warm-up and a 30 s window, versions interleaved under the timing lock (`results/bench-12.jsonl`, `.log`). Runs with the same index play the same games at either version. PRI 31, no run flagged.
+`tyche/obs/bench.py` (a copy of T09's with `--record`), 12 workers of 32 battles, Python answering at random, 10 s warm-up and a 30 s window, versions interleaved under the timing lock (`results/bench-12.jsonl`, `.log`). Runs with the same index use the same seeds and teams at either version; the random actions are drawn in batch-arrival order across workers, so the games themselves differ. PRI 31, no run flagged.
 
 | Run | Version 1 decisions/s | Version 2 decisions/s | Other cores (v1, v2) | Load average, start of v1 → end of v2 |
 |---|---|---|---|---|
@@ -138,7 +153,8 @@ ms per decision per process, the median over runs of the median over workers:
 
 - Left to later, per the brief: the evidence features, the second leak test (player against spectator stream), D7's 1760 fallback, and T10's tracker fixes. Held-out teams will count `noPrior` mons (team-pool.md).
 - Fields the raw tracker gets wrong stay wrong (env-workers.md, Gotchas): a fainted Mega's ability, own PP during a locked move (the last recorded value), a hidden forme's types (its base species'). Opposing `stats` are 0: the prior's spread isn't turned into stats.
-- Transform, Illusion and Imposter are untested: no v1 training team has them.
+- Transform, Illusion and Imposter are untested: no v1 training team has them. Mummy and Lingering Aroma are handled from Showdown's code at the pin but untested: no library set has them.
+- The timed runs predate review pass 1's fixes. Those change the builder only on `-activate` and `-ability` lines that replace an ability, which no v1 training team produces.
 - The tensor scalings (divisors in env-workers.md, Tensors) are first guesses, not tuned.
 - The entry point's `games` list follows T14's brief; T14 had no branch to follow (For integration).
 
@@ -175,7 +191,7 @@ tasks/T16-observation/timed.sh zsh -c 'for i in 0 1 2; do for v in 1 2; do uv ru
 ## For integration
 
 - **plan.md, Compute,** a bullet after the one on T09's skeleton ("The learner bounds the M4 Max. ..."):
-  `- T16's record version 2 (the first cut of the observation, calcs on D7's prior) ran ~10.1k env decisions/s on 12 worker processes (median of 3 runs within 0.6%; 2026-11-28), with Python answering at random. Per decision per process: sim 0.28 ms, tracking 0.06, calcs 0.70, record 0.12, transfer 0.02, 1.19 ms in all, against 1.06 for version 1 on the same games. That is ~5.3× T07's 33-token learner estimate.`
+  `- T16's record version 2 (the first cut of the observation, calcs on D7's prior) ran ~10.1k env decisions/s on 12 worker processes (median of 3 runs within 0.6%; 2026-11-28), with Python answering at random. Per decision per process: sim 0.28 ms, tracking 0.06, calcs 0.70, record 0.12, transfer 0.02, 1.19 ms in all, against 1.06 for version 1 with the same seeds and teams. That is ~5.3× T07's 33-token learner estimate.`
 - **decisions.md, D7, Revisit:** after "(the skeleton: not env-bound, ~5.8× T07's 33-token learner estimate; T09, 2026-11-26)", add "; record version 2, the first cut: ~5.3×, 1.19 ms per decision per process (T16, 2026-11-28)".
 - **decisions.md, D10:** replace "(not yet within 3×; the full observation builder is measured next)" with "(not yet within 3×: T16's first cut of the observation measured ~5.3×, 2026-11-28; the full observation is measured next)".
 

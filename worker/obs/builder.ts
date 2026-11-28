@@ -39,7 +39,7 @@ class Shown {
 	ability = '';
 	/** It changed forme for good (a Mega, `detailschange`): abilities shown since aren't its base ability. */
 	frozen = false;
-	/** Its ability was replaced this time in (Trace, Skill Swap, Mummy, Transform): reset when it leaves. */
+	/** Its ability was replaced this time in (Trace, Skill Swap, Mummy, Entrainment, Transform): reset when it leaves. */
 	changed = false;
 }
 
@@ -160,6 +160,16 @@ export class Builder {
 		const subject = IDENT.test(parts[2] ?? '') && parts[2].startsWith(this.foe) ? this.client.getPokemon(parts[2] as any) : null;
 		const sk = subject ? opp.team.indexOf(subject) : -1;
 		while (this.shown.length < opp.team.length) this.shown.push(new Shown());
+		if (type === '-activate') {
+			const effect = toID((parts[3] ?? '').replace(/^(move|ability): /, ''));
+			// -activate|SOURCE|Skill Swap|TARGET'S ABILITY|SOURCE'S ABILITY|[of] TARGET, for Wandering Spirit too.
+			if (effect === 'skillswap') {
+				this.replaced(parts[2], parts[5]);
+				this.replaced(kwArg(parts, '[of]'), parts[4]);
+			}
+			// -activate|HOLDER|ability: Mummy|MON|[ability] MON'S ABILITY BEFORE
+			if (effect === 'mummy' || effect === 'lingeringaroma') this.replaced(parts[4] ?? '', kwArg(parts, '[ability]'));
+		}
 		if (sk >= 0) {
 			const s = this.shown[sk];
 			if (type === 'detailschange') s.frozen = true;
@@ -167,13 +177,10 @@ export class Builder {
 			else if (type === '-ability') {
 				const from = kwArg(parts, '[from]');
 				if (from && !(from === `ability: ${parts[3]}` && !kwArg(parts, '[of]'))) {
-					if (from === 'ability: Trace' && !s.ability && !s.frozen && !s.changed) s.ability = 'trace';
-					s.changed = true;
+					// -ability|MON|NEW|OLD|[from] move: Entrainment...; Trace shows no old ability.
+					const before = from === 'ability: Trace' ? 'Trace' : parts[4]?.startsWith('[') ? '' : parts[4];
+					this.replaced(parts[2], before ?? '');
 				}
-			} else if (type === '-activate' && parts[3] === 'move: Skill Swap') {
-				s.changed = true;
-				const of = this.client.getPokemon(kwArg(parts, '[of]') as any);
-				if (of && opp.team.includes(of)) this.shown[opp.team.indexOf(of)].changed = true;
 			}
 		}
 		for (const [k, p] of opp.team.entries()) {
@@ -188,6 +195,20 @@ export class Builder {
 			}
 			if (s.changed && !opp.active.includes(p)) s.changed = false;
 		}
+	}
+
+	/**
+	 * An opposing mon's ability was replaced (Skill Swap, Mummy, Entrainment, Trace): `before` is what it had, its
+	 * base ability if nothing had replaced it yet. Abilities it shows until it leaves the field aren't its own.
+	 */
+	private replaced(ident: string, before: string) {
+		if (!IDENT.test(ident) || !ident.startsWith(this.foe)) return;
+		const p = this.client.getPokemon(ident as any);
+		const k = p ? this.client[this.foe].team.indexOf(p) : -1;
+		if (k < 0) return;
+		const s = this.shown[k];
+		if (before && !s.ability && !s.frozen && !s.changed) s.ability = toID(before);
+		s.changed = true;
 	}
 
 	private event(type: number, msg: string, parts: string[], hpMon: ClientPokemon | null, hp0: number) {
