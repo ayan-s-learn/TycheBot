@@ -92,4 +92,38 @@ Next: record version 2's layout in `worker/obs/`, then the builder.
 
 ## Outputs
 
+Setup as in AGENTS.md (Conventions), then from the root, with `nvm use` in the same command. The code and the record and tensor formats are in [env-workers](../../docs/areas/env-workers.md).
+
+The acceptance tests (the leak test is `worker/obs/leak.test.ts` and the tensor half of `tyche/obs/test_obs.py`; the calcs on the prior and the prior-set share are `worker/obs/calcs.test.ts`, which prints them):
+
+```bash
+node --test 'worker/**/*.test.ts'
+```
+
+```bash
+uv run pytest
+```
+
+```bash
+node vendor/pokemon-showdown/node_modules/typescript/bin/tsc -p tsconfig.json
+```
+
+The static tables, if the pin or the vocab changes (`dex.test.ts` fails until they're rewritten):
+
+```bash
+node worker/obs/dex.ts
+```
+
+The cost, under the timing lock via this folder's `timed.sh` (a copy of T09's, owner T16), versions interleaved so both see the same load. `bench.py` appends to `--out`, so give a rerun a new file:
+
+```bash
+tasks/T16-observation/timed.sh zsh -c 'for i in 0 1 2; do for v in 1 2; do uv run python -m tyche.obs.bench --out tasks/T16-observation/results/bench-12.jsonl --record $v --workers 12 --runs 1 --start $i || exit 1; done; done' > tasks/T16-observation/results/bench-12.log 2>&1
+```
+
 ## For integration
+
+- **AGENTS.md, Areas,** the Env workers row:
+  `| Env workers | Walking skeleton (record v1, 288 calcs on true sets) and record v2 (first-cut observation, calcs on D7's prior, leak test), transport for both | \`worker/sim/\`, \`worker/calc/\`, \`worker/skeleton/\`, \`worker/obs/\`, \`tyche/transport/\`, \`tyche/obs/\` | [env-workers](docs/areas/env-workers.md) |`
+- **env-workers.md is ~200 lines,** past AGENTS.md's ~150. A split that keeps each part whole: `env-workers.md` (status, code, transport, record version 1, commands, gotchas) and a new `docs/areas/observation-record.md` (record version 2, tensors, static tables, leak test), linked from the row. Not done here, since the brief lists only env-workers.md.
+- **The tracker swap moved.** Both versions now construct the tracker in `worker/obs/tracker.ts` (`newClient`), not `env.ts`. In checklist.md (Later in Phase 1, Joining the parts), replace "swap `env.ts` to T10's layer" with "swap `newClient` in `worker/obs/tracker.ts` to T10's layer". Version 2 also tracks each opposing mon's base ability and starting item itself, for the prior (env-workers.md, Record version 2: Prior); T10's layer doesn't need to provide those.
+- **T14's game schedule:** T14 had no branch when this was built. `worker/obs/main.ts` takes `games: [{seed, teams}, ...]` (game i plays `games[i]`, then the worker plays nothing more), and `EnvConfig.games` may now return null to close a slot. If T14's schedule format differs, `worker/obs/main.ts` should take T14's. For max-damage on version 2, the opposing active is always calc column 0 (`calcs[0][0][j][0]`), and `active[6]` says whether there is one.

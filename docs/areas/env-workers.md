@@ -1,14 +1,14 @@
 # Env workers
 
-Components 1 and 2 of plan.md as the walking skeleton built them (T09): Node processes that run battles, track each player's view, run the damage calcs and write a numeric record per decision, and the Python end that receives the records and sends actions back. D7 owns the design.
+Components 1 and 2 of plan.md: Node processes that run battles, track each player's view, run the damage calcs and write a numeric record per decision, and the Python end that receives the records and sends actions back. T09's walking skeleton built them with record version 1; T16 added record version 2, the first cut of Network v0's observation, and the tensors the net reads. D7 owns the design.
 
-## Status (2026-11-26)
+## Status (2026-11-28)
 
 - Works end to end: 12 workers at ~11k decisions/s on the M4 Max with Python answering at random, and a PPO policy trained through it beats random ([T09](../../tasks/T09-skeleton/README.md), Result).
-- The record is a minimal stand-in for the observation: no events, items, abilities, field or side conditions, and no evidence features.
-- Calcs use both sides' true sets, which leaks hidden information.
-- Tracking is @pkmn/client 0.7.4 as is, constructed in one place: `Client` in `worker/skeleton/env.ts`.
-- An opposing Transform or Illusion stops the worker: the calcs check each tracked opposing species against its set's (`calcs.ts`) and throw. Review pass 2 hit it with a scripted Ditto game. The v0 pool has neither.
+- **Record version 1** is the skeleton's minimal stand-in: no events, items, abilities, field or side conditions. Its calcs use both sides' true sets, which leaks hidden information. T09's checkpoint and T14's baselines read it.
+- **Record version 2** ([T16](../../tasks/T16-observation/README.md)) carries the field, items, abilities, volatiles, PP, Mega and Z availability, the last 16 events, and calcs on D7's prior instead of the opponents' true sets. It passes the hidden-content leak test (Leak test, below). Not in it yet: the evidence features, the second leak test (player against spectator stream), D7's 1760 fallback (a mon with no consistent library set gets no calcs), and T10's tracker fixes.
+- Tracking is @pkmn/client 0.7.4 as is, constructed in one place: `newClient` in `worker/obs/tracker.ts`, for both versions.
+- An opposing Transform or Illusion stops a version 1 worker: the calcs check each tracked opposing species against its set's (`calcs.ts`) and throw. Review pass 2 hit it with a scripted Ditto game. Version 2 doesn't throw on them but was never run with them: neither v0 nor v1's training teams have one.
 
 ## Code
 
@@ -17,17 +17,25 @@ Components 1 and 2 of plan.md as the walking skeleton built them (T09): Node pro
 | `worker/sim/showdown.ts` | Showdown's `dist/` at the pin, loaded with `require` |
 | `worker/sim/battles.ts` | `Game`: one `Battle` driven directly, each player's chunks and requests kept until taken, `[Invalid choice]` counted and the request posed again. `drawGame`: seeds and teams from (run seed, worker, game). `loadPool`: a pool's training teams, leaving out those its `holdout.txt` lists |
 | `worker/calc/calcs.ts` | `Calcs`: the 288 calcs for one player over one game, cached. `compute` takes plain `MonState`s, so the sim's state can be calced the same way (`calcs.test.ts`) |
-| `worker/skeleton/env.ts` | `Env`: many games, a client `Battle` per player, `collect` / `encode` / `apply` per step |
+| `worker/skeleton/env.ts` | `Env`: many games, a tracker per player, `collect` / `encode` / `apply` per step. `record: 2` (with `library`) writes version 2 through a `Builder` per player. `games` may return null, which closes the slot |
 | `worker/skeleton/mask.ts` | The 18 actions, the mask from a request, and the choice string for an action |
 | `worker/skeleton/record.ts`, `vocab.ts` | The record layout and the species and move ids |
 | `worker/skeleton/frames.ts`, `main.ts` | The Node end of the transport, and the worker process |
-| `worker/skeleton/drive.ts` | Steps an `Env` in-process (tests, `tasks/T09-skeleton/inproc.ts`) |
-| `tyche/transport/record.py`, `workers.py` | The Python end: the same layout as a numpy dtype, and `Workers` |
+| `worker/skeleton/drive.ts` | Steps an `Env` in-process at either version (tests, `tasks/T09-skeleton/inproc.ts`) |
+| `worker/obs/tracker.ts` | `newClient`: the tracker for one player, @pkmn/client as is |
+| `worker/obs/builder.ts` | `Builder`: version 2 for one player over one game. Fed the player's lines and requests; takes its own sets and the library, never the opponent's |
+| `worker/obs/prior.ts` | `Library`: D7's prior from a `species_sets.json` |
+| `worker/obs/record.ts`, `vocab.ts` | Version 2's layout and code lists, and its ids |
+| `worker/obs/dex.ts` | The static dex tables, written to `tyche/obs/dex/<vocab hash>.json` |
+| `worker/obs/main.ts` | The version 2 worker process |
+| `tyche/transport/record.py`, `workers.py` | The Python end: version 1's numpy dtype, and `Workers` for either version |
+| `tyche/obs/record.py`, `tensor.py` | Version 2's dtype, and the tensorizer |
+| `tyche/obs/bench.py` | The env benchmark at either version |
 | `tyche/skeleton/` | The skeleton's net, PPO, eval and env benchmark |
 
 ## Transport
 
-Python starts each worker as `node worker/skeleton/main.ts '<config JSON>'` with two pipes from `os.pipe()`, whose fd numbers the config names (`fds`: the worker's read end, then its write end). Both ends read and write them with blocking calls. stdout is unused; stderr carries the worker's errors and `[Invalid choice]` lines.
+Python starts each worker as `node worker/skeleton/main.ts '<config JSON>'` (version 1) or `node worker/obs/main.ts '<config JSON>'` (version 2) with two pipes from `os.pipe()`, whose fd numbers the config names (`fds`: the worker's read end, then its write end). Both ends read and write them with blocking calls. stdout is unused; stderr carries the worker's errors and `[Invalid choice]` lines. Version 2's config also takes `library` (a `species_sets.json`) and, instead of `pool`, `games`: a list of `{seed, teams}`, where game i plays `games[i]` and the worker plays nothing once the list is done. Its hello's `vocab` adds `items`, `abilities` and `types` sizes, and its `hash` names all five lists.
 
 Frames are a 12-byte header, magic `0x54594348` (u32), record version (u16), type (u16), payload length (u32), then the payload, all little-endian:
 
@@ -41,9 +49,9 @@ Frames are a 12-byte header, magic `0x54594348` (u32), record version (u16), typ
 
 After the hello the two alternate: a batch, then its actions (or a stop). A batch holds every open decision across the worker's games and the games that ended in its previous step. The worker checks each action against the mask it sent and throws on a masked one.
 
-**Versions:** every frame carries the record version. The worker refuses a frame with another version, and Python refuses a hello whose version or layout differs from `tyche/transport/record.py`, or a frame with another version. Bump `VERSION` on both ends whenever a field or the meaning of its values changes (codes, action indices, axis order). The layout check catches only the first.
+**Versions:** every frame carries the record version, one per pipe (`Pipe(read, write, version)`). The worker refuses a frame with another version, and Python refuses a hello whose version or layout differs from its record module, or a frame with another version. Bump `VERSION` on both ends whenever a field or the meaning of its values changes (codes, action indices, axis order). For version 1 the layout check catches only the first; version 2's layout also carries its code lists (`codes`), so the check covers those too.
 
-`Workers(n, battles=32, seed=..., pool=..., turn_cap=300)` starts n workers. `pool` defaults to v0's stub pool, so pass v1's `teams.jsonl` for its training teams. `recv()` returns the batches ready now, `gather()` one from every worker, `send(worker, actions)` answers one, and `stop()` returns every worker's stats. It refuses workers on a Node major other than `.nvmrc`'s.
+`Workers(n, battles=32, seed=..., pool=..., turn_cap=300, main=MAIN, record=tyche.transport.record, extra=None)` starts n workers. For version 2 pass `main=ROOT / "worker/obs/main.ts"`, `record=tyche.obs.record` and `extra={"library": ...}`. `pool` defaults to v0's stub pool, so pass v1's `teams.jsonl` for its training teams. `recv()` returns the batches ready now, `gather()` one from every worker, `send(worker, actions)` answers one, and `stop()` returns every worker's stats. It refuses workers on a Node major other than `.nvmrc`'s.
 
 ## Record, version 1
 
@@ -77,6 +85,77 @@ These are what the skeleton's calcs leak. The record's other fields hold only wh
 
 **Actions** (`mask.ts`): action 3i + v is move i (the request's current index) plain, Mega Evolving (v = 1) or as a Z-Move (v = 2); action 12 + j switches to own mon j. At Team Preview, 12 + j leads with mon j (`team j+1`). A Z-Move is legal when the request lists one for that slot, even if the base move is disabled. Switches are masked when the request says `trapped`, and offered when it says `maybeTrapped`. At a forced switch mid-turn, the mon the player chose to switch to this turn is masked (Gotchas). When the request's move list shrinks (a locked move, Recharge, Struggle), action 0 is that one move, while `moves` and `calcs` slot 0 still describe the mon's first move: review pass 2 counted 48 such decisions in 17,506 move decisions. Action 0 is then the only legal one. There is no Ultra Burst action; no pool team has one.
 
+## Record, version 2
+
+One per decision, as version 1. 1,623 words (6,492 bytes): the i4 fields first, then the f4 fields from `fieldNum` on. The code lists (weathers, volatiles, event types and the rest) are in `worker/obs/record.ts` and mirrored in `tyche/obs/record.py`; the hello's layout carries them. Mons are 0–5 own, in the request's order, and 6–11 opposing: the opposing active first if there is one, then the rest in Team Preview order. So calcs keep the opposing active in column 0.
+
+| Field | Type, shape | Holds |
+|---|---|---|
+| `game`, `side`, `kind`, `mask`, `hp`, `fainted`, `active`, `boosts`, `status` | | As version 1 |
+| `turn` | i4 | The tracker's turn, which is `Battle.turn` (`record.test.ts`) |
+| `oppSlot` | i4 [6] | Team Preview slot of opposing mon 6 + i |
+| `weather`, `terrain` | i4 | 1 + the index of the tracker's name in `WEATHERS` (Sun, Rain, Sand, Snow, Hail, Harsh Sunshine, Heavy Rain, Strong Winds) or `TERRAINS` (Electric, Grassy, Psychic, Misty); 0 for none |
+| `species` | i4 [12] | Own: the request's. Opposing: the tracker's current forme (the Mega once it Mega Evolves), a hidden forme as its base species until it switches in |
+| `item` | i4 [12] | Own: the request's, 0 for none. Opposing: the tracker's, 0 once it is known gone, 2 until revealed |
+| `ability` | i4 [12] | Own: the request's current ability. Opposing: the tracker's current ability, else its base ability, 2 until revealed |
+| `types` | i4 [12, 2] | The tracker's types as shown (type changes included; a hidden forme has its base species' types); 0 for no second type |
+| `moves` | i4 [12, 4] | Own: the request's, as version 1. Opposing: the prior set's moves in library order (`moveNum` flags which were revealed), or its revealed moves if no library set is consistent |
+| `events` | i4 [16, 6] | The last 16 events, newest first (Events, below) |
+| `fieldNum` | f4 [17] | Weather min and max turns left, terrain's, Trick Room on and its min and max, Gravity, Magic Room, Wonder Room, then 1 for each of `FIELD_ABILITIES` an active mon has (Calcs, below). Turns left are the tracker's: a minimum and a maximum, 5 and 8 while the extending item is unknown |
+| `sideNum` | f4 [2, 24] | Own side, then opposing: layers of Stealth Rock, Spikes, Toxic Spikes, Sticky Web; 1 for each of Reflect, Light Screen, Aurora Veil, Tailwind, Safeguard, Mist; their min, then max turns left; `megaUsed` and `zUsed` (the side has Mega Evolved or used a Z-Move, from `-mega` and `-zpower`) |
+| `stats` | f4 [12, 6] | Own: max HP (the last seen before it fainted), then the request's atk, def, spa, spd, spe. Opposing 0 |
+| `level` | f4 [12] | The tracker's |
+| `statusTurns` | f4 [12, 2] | The tracker's sleep and toxic turns |
+| `volatiles` | f4 [12, 43] | 1 for each of `VOLATILES` the tracker holds. `partiallytrapped` is any binding move's volatile, `fallen` the Supreme Overlord count / 5, `stockpile` its layers / 3 |
+| `monFlags` | f4 [12, 6] | `canMega` (own active: the request's `canMegaEvo`; others: holds the Mega Stone for its species, by the request's item or the revealed one, and its side hasn't Mega Evolved), `isMega`, `holdsZ`, `formeHidden` (opposing, still `-*`), `priorConfidence`, `noPrior` (Prior, below). Own mons: confidence 1 |
+| `moveNum` | f4 [12, 4, 4] | Per move: `revealed` (own 1), `pp` (the fraction left as the tracker counts it, PP Ups assumed; 1 for an unseen opposing move), `disabled` and `zEligible` (own active: the request's; own bench: `zEligible` if it holds a matching Z-Crystal and its side hasn't used a Z-Move) |
+| `calcs` | f4 [2, 6, 4, 6] | As version 1, with opposing mons in this record's order, on D7's prior (Calcs, below) |
+| `eventHp` | f4 [16] | Per event: the HP change of its mon as a fraction of max HP (damage, heal, sethp), or the stages (boost, unboost) |
+
+**Ids** (`worker/obs/vocab.ts`): species and moves are version 1's. Items and abilities: 0 none, 1 outside the vocab, 2 not revealed, then every id in the Dex at the pin, sorted, from 3. Types: 0 none, 1 outside, from 2. The hello's `vocab.hash` names all five lists.
+
+**Prior** (`worker/obs/prior.ts`, D7). Per opposing mon, the builder keeps what it has shown of the set it started with, by Team Preview slot:
+- the library keys its species allows: a `-*` forme allows every key of its base species until it switches in; a battle-only forme (a Mega, Palafin-Hero) maps to the forme it changes from; Greninja maps to Greninja-Bond (team-pool.md);
+- its revealed moves: the tracker's own move slots, without Z-Moves and Max Moves, Hidden Power without its type;
+- its first item shown, unless it was given one first (Trick, Thief, Pickpocket, Bestow, Pickup), including a Mega Stone or a Z-Crystal shown by its use. An item shown without `[from]` counts only at the next build, and not if the mon was given an item by then (Gotchas: Air Balloon);
+- its first ability shown, except after a forme change for good (`detailschange`: a Mega), or while it holds a copied or swapped ability (Trace, which is taken as the base ability, Skill Swap, Transform, any `-ability` with another effect's `[from]`) until it leaves the field;
+- the Mega forme it Mega Evolved into, which only its stone's sets allow.
+
+A library set is consistent if it holds every revealed move, the item, the ability and the Mega. The prior is the consistent set with the most combination weight, ties to the first in file order: with one key that is the first consistent set in file order. `priorConfidence` is the chosen combination's share of the consistent sets' weight (a Mega combination's sets can differ in base ability, so only its consistent sets count). A mon with no consistent set gets `noPrior`, the revealed moves, and no calcs, and is counted in the stats' `noPrior` (once per player and game). On v1's training teams it should be 0, since every training set is a library set; held-out teams can run out (team-pool.md).
+
+**Calcs** (`Calcs.compute`, as version 1's): own mons on their own sets. Opposing mons from the tracker (HP, status, boosts, volatiles, forme) and from the prior set: nature, EVs, IVs, Hidden Power's type, all four moves, the item unless the tracker saw it or saw it go, and the ability unless the tracker saw it or the mon changed forme (then the calc's default for the forme). A hidden forme is calced as the prior's. `FIELD_ABILITIES` (Ruin abilities, Fairy Aura, Dark Aura, Aura Break) of either active mon (the opposing one's as calced) are passed to the calc as field flags for every pair; the calc itself leaves the holder out. The cache key includes them, so version 1's values are unchanged.
+
+**Events:** each line of the player's stream whose message is in `EVENTS` adds one, except `-weather ... [upkeep]`. Columns: `type` (1 + index in `EVENTS`), `side` (0 own, 1 opposing, 2 none), `slot` (the mon's index in this record, or -1), `kind` (0 none, 1 species, 2 move, 3 item, 4 ability) naming the vocab of `id`, and `turn` (the tracker's turn when it happened). The id is the move for `move`, `cant` and `-prepare`; the species for switches, `faint`, forme changes and `-transform` (its target); the item for `-item`, `-enditem` and `-mega`; the ability for `-ability`; the `[from]` effect for `-damage`, `-heal` and `-immune`; and the named effect (`move: Protect`, `item: ...`, `ability: ...`, or a move's name) for the rest.
+
+## Tensors
+
+`tyche/obs/tensor.py`: `Tensorizer(hello["vocab"]["hash"])(records)` returns T07's 33-token batch dict (`tasks/T07-mps-throughput/tokens/net.py`, `obs`) as numpy arrays, plus `event_xids`; `as_torch` converts. It reads the static tables from `tyche/obs/dex/<hash>.json` and refuses a hash it has none for. It is a pure function of each record (`test_obs.py`).
+
+| Key | Shape, dtype | Holds |
+|---|---|---|
+| `field` | (b, 1, 83) f32 | Weather and terrain one-hot, `fieldNum` (turns left / 8), `sideNum` (Spikes / 3, Toxic Spikes / 2, turns left / 8), turn / 100, `kind` one-hot, each side's fainted / 6 |
+| `own_ids`, `opp_ids` | (b, 6, 7) i64 | species, item, ability, 4 moves |
+| `own_num`, `opp_num` | (b, 6, 129) f32 | 24 calcs (move j against the other side's mon k at 6j + k), then HP, fainted, active, status one-hot, boosts / 6, `stats` / 500, base stats / 255, types multi-hot (21), level / 100, sleep turns / 3, toxic turns / 16, `volatiles`, `monFlags`, item unrevealed, item none, ability unrevealed, slot filled |
+| `own_mnum`, `opp_mnum` | (b, 6, 4, 90) f32 | The move's static features (79), `moveNum`, slot filled, its 6 calcs |
+| `move_ids`, `move_num` | (b, 4) i64, (b, 4, 90) f32 | Own mon 0's moves |
+| `event_ids` | (b, 16, 3) i64 | Event type, species (the event's id if a species, else its mon's), move |
+| `event_xids` | (b, 16, 2) i64 | Item, ability |
+| `event_num` | (b, 16, 13) f32 | Side one-hot, HP change, stages / 6, turns ago / 10, position / 16, kind one-hot, its mon is active |
+| `present` | (b, 33) bool | Field; mons with a species, not fainted; own mon 0's move slots; events |
+| `action_mask` | (b, 18) bool | `mask` |
+
+**Static tables** (`worker/obs/dex.ts`): per species its base stats and types; per move its base power, accuracy, type, category, priority, PP, 12 flags, hazards set, hazard removal, self-switch, forced switch, status inflicted, confusion and flinch (secondaries at their chance), heal, drain and recoil fractions, self and target boosts, hits, crit ratio, OHKO, Z-Move, weather and terrain set, protect. `node worker/obs/dex.ts` rewrites the file; `dex.test.ts` checks it matches the Dex.
+
+## Leak test
+
+The hidden-content leak test (plan.md, Phase 1 exit), on version 2:
+- `Builder`'s constructor takes the side, its own sets, the library and a counter: no opposing sets (`leak.test.ts`, checked by `tsc`).
+- **Rebuilt from the stream:** on 100 random games, every record rebuilt from the builder's logged inputs (lines, requests, and each build's request, queued switch and game id) by a fresh builder with the player's own sets and the library is bit-identical to the env's. The env keeps the inputs with `transcripts: true`.
+- **Paired games:** pairs with the same seed, teams and actions (drawn per side and decision index, so equal masks give equal actions), where one opposing mon differs in spread, nature, an unrevealed move, item, ability, Hidden Power's type, or Urshifu's forme. p1's records must be bit-identical up to the first line where p1's two streams differ.
+- The tensorizer gives bit-identical tensors for bit-identical records (`test_obs.py`).
+
+Both stream parts failed on a planted leak of the true opposing item (T16, Result).
+
 ## Commands
 
 From the root, after setup (AGENTS.md, Conventions), with `nvm use` in the same command:
@@ -85,11 +164,13 @@ From the root, after setup (AGENTS.md, Conventions), with `nvm use` in the same 
 node --test 'worker/**/*.test.ts'
 uv run pytest
 uv run python -m tyche.skeleton.bench --out <file.jsonl> --workers 12 --runs 3 [--pool data/pool/v1/teams.jsonl]
+uv run python -m tyche.obs.bench --out <file.jsonl> --record 2 --workers 12 --runs 1 --start <i>
+node worker/obs/dex.ts
 uv run python -m tyche.skeleton.train --out <dir> --minutes 10
 uv run python -m tyche.skeleton.eval <dir>/net.pt --games 1000
 ```
 
-The flags T09 ran are in its Outputs. Take timings under the timing lock (AGENTS.md, Conventions); `bench.py` flags a run at background priority or with workers under 0.9 of a core (Gotchas). Python scripts under `tyche/` run as modules from the root: run by path, the root isn't on `sys.path`.
+The flags T09 and T16 ran are in their Outputs. `tyche/obs/bench.py` plays v1's training teams by default, at `--record 1` or `2`; runs with the same `--start` play the same games at either version. Take timings under the timing lock (AGENTS.md, Conventions); `bench.py` flags a run at background priority or with workers under 0.9 of a core (Gotchas). Python scripts under `tyche/` run as modules from the root: run by path, the root isn't on `sys.path`.
 
 What the tests cover:
 
@@ -98,6 +179,12 @@ What the tests cover:
 - `worker/skeleton/record.test.ts`: the layout, and records against the request and the sim.
 - `tyche/transport/test_transport.py`: the round trip, stacking, echo, both ends refusing another version, and a refused worker being stopped.
 - `tyche/skeleton/test_skeleton.py`: GAE, and the net's mask and a PPO update on real records.
+- `worker/obs/prior.test.ts`: the library keys, the file-order rule, Mega and Hidden Power consistency, confidence, and a hidden forme across two keys on a small hand-made library.
+- `worker/obs/record.test.ts`: version 2's layout, and on 12 random games of v1's training teams its records against the request, the sim and the tracker: own fields and PP where the request lists it; opposing items, abilities and moves the record calls revealed are what the sim holds; `noPrior` is 0.
+- `worker/obs/calcs.test.ts`: on 8 random games, version 2's calcs against calcs on the prior set the builder chose, with what the player sees taken from the sim: 0 of 130,837 nonzero calcs differed (2026-11-28). It prints how often the prior set isn't the true set.
+- `worker/obs/leak.test.ts`: the leak test (Leak test, above). About 35 s.
+- `worker/obs/dex.test.ts`: the committed static tables match the Dex.
+- `tyche/obs/test_obs.py`: the version 2 round trip, both ends refusing another version, the tensors' shapes, ids, masks and calcs on real records, and their purity.
 
 ## Gotchas
 
@@ -109,3 +196,7 @@ What the tests cover:
 - **`Teams.unpack` leaves unset EVs and IVs undefined,** and the calc then threw reading `evs.hp`. The sim fills in defaults on its own copy, so true sets come from `battle.sides[i].pokemon[j].set` right after `setPlayer`, when the order is still team order.
 - `[Invalid choice]` is counted, logged to stderr and answered by asking again, up to 100 per game. With the queued-switch mask, each one is a mask bug. None occurred in T09's runs (2026-11-26). `train.py` writes the workers' counts to `workers.json`, and `eval.py` reports them.
 - **An agent shell can run at background priority** (`ps -o pri= -p $$` prints 4, against 31 normally). There the same in-process run took ~5× as long (3.58 ms per decision against 0.72, 2026-11-26), while one process still showed more than a full core of CPU. So CPU share doesn't reveal it at one process; `bench.py` records the priority and flags such runs. T09's committed timings ran at full speed (CPU share ~1.0 per worker at 12, and the 1-process figure matched in-process runs from before).
+- **Version 2's builder keeps three things the raw tracker loses.** @pkmn/client sets an own mon's max HP to 100 once it faints (`0 fnt`), so `stats` keeps the last one seen. A locked move's request lists no PP, and the tracker then empties the active mon's move slots, so own PP falls back to the last value recorded for that mon and move (stale by any use since). And it sets a mon's base ability from any `-ability` line, including Trace's (`[from] ability: Trace`) and the Mega's at `detailschange`, so the prior tracks the base ability itself (Prior, above).
+- **A fainted Mega reverts** (`|detailschange|p1: Scizor|Scizor, M|[silent]`), and @pkmn/client then sets its ability to its base species' first ability (Swarm, not Technician). So a fainted opposing Mega's `ability` in version 2 can be wrong; it gets no calcs. `record.test.ts` skips fainted mons' abilities (2026-11-28). T10's layer is where such fixes go.
+- **The sim stamps `|t:|` lines with the clock.** Version 2's builder skips them, so records don't depend on them, and the paired leak test compares streams without them.
+- **Showdown announces an Air Balloon before the line that hands it over.** A Trick onto a balloon holder gives `|-item|p1a: Gholdengo|Air Balloon` (no `[from]`, as at switch-in) and only then `|-item|p1a: Gholdengo|Air Balloon|[from] move: Trick` (`setItem` runs the item's start event first). Taken line by line, the balloon looked like Gholdengo's own item and no library set was consistent: 1 mon in each of two 30 s bench windows (T16). Thief, Pickpocket and Bestow call `setItem` the same way. `record.test.ts` scripts the Trick case.

@@ -29,6 +29,11 @@ class Shown {
 	preview = '';
 	forme = '';
 	item = '';
+	/**
+	 * An item shown on it since the last build, taken as its own at the next build unless it was given one by
+	 * then: Showdown announces an Air Balloon (`-item` with no `[from]`) before the Trick line that hands it over.
+	 */
+	pending = '';
 	/** It has been given an item (Trick, Thief, Pickpocket, Bestow, Pickup): items shown since aren't its own. */
 	gained = false;
 	ability = '';
@@ -176,9 +181,9 @@ export class Builder {
 			if (!s.preview) s.preview = p.speciesForme;
 			if (!s.forme && !p.baseSpeciesForme.endsWith('-*')) s.forme = p.baseSpeciesForme;
 			if (p.ability && p.ability !== this.snap.ability[k] && !s.ability && !s.frozen && !s.changed) s.ability = p.ability;
-			if (GAINED.has(p.itemEffect)) s.gained = true;
+			if (GAINED.has(p.itemEffect)) [s.gained, s.pending] = [true, ''];
 			if (!s.gained && !s.item) {
-				if (p.item && p.item !== this.snap.item[k]) s.item = p.item;
+				if (p.item && p.item !== this.snap.item[k]) s.pending = p.item;
 				else if (p.lastItem && p.lastItem !== this.snap.last[k]) s.item = p.lastItem;
 			}
 			if (s.changed && !opp.active.includes(p)) s.changed = false;
@@ -263,6 +268,10 @@ export class Builder {
 		times?: { record: number, calc: number }) {
 		this.transcript?.push({ request: JSON.stringify(request), queued, game });
 		const t0 = performance.now();
+		for (const s of this.shown) {
+			if (s.pending && !s.item && !s.gained) s.item = s.pending;
+			s.pending = '';
+		}
 		const c = this.client, own = c[this.side], opp = c[this.foe];
 		const req = request;
 		const mons = req.side.pokemon as unknown as RequestMon[];
@@ -277,7 +286,8 @@ export class Builder {
 
 		// Opposing mons: the active first, then Team Preview order.
 		const lead = opp.active[0] ? opp.team.indexOf(opp.active[0]) : -1;
-		const order = lead >= 0 ? [lead, ...[...opp.team.keys()].filter(k => k !== lead)] : [...opp.team.keys()];
+		// The tracker can hold more than 6 (an Illusion it misattributes); the record keeps the first 6.
+		const order = (lead >= 0 ? [lead, ...[...opp.team.keys()].filter(k => k !== lead)] : [...opp.team.keys()]).slice(0, 6);
 		ints.fill(-1, at + W.oppSlot, at + W.oppSlot + 6);
 		const index = new Map<string, number>(mons.map((m, i) => [m.ident, i]));
 
@@ -420,7 +430,8 @@ export class Builder {
 			const ev = this.events[(this.head - 1 - e + 2 * N_EVENTS) % N_EVENTS];
 			if (!ev) break;
 			const b = at + W.events + NE * e;
-			const slot = ev.side === EVENT_SIDE.own ? index.get(ev.own) ?? -1 : ev.side === EVENT_SIDE.opposing && ev.opp >= 0 ? 6 + order.indexOf(ev.opp) : -1;
+			const r = ev.side === EVENT_SIDE.opposing ? order.indexOf(ev.opp) : -1;
+			const slot = ev.side === EVENT_SIDE.own ? index.get(ev.own) ?? -1 : r >= 0 ? 6 + r : -1;
 			[ints[b], ints[b + 1], ints[b + 2], ints[b + 3], ints[b + 4], ints[b + 5]] = [ev.type, ev.side, slot, ev.kind, ev.id, ev.turn];
 			floats[at + W.eventHp + e] = ev.hp;
 		}

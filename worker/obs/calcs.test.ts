@@ -23,11 +23,13 @@ const TERRAIN: { [id: string]: string } = {
 const simSide = (s: SimSide) => ({
 	reflect: !!s.sideConditions.reflect, lightScreen: !!s.sideConditions.lightscreen, auroraVeil: !!s.sideConditions.auroraveil,
 });
+const moves = (s: PokemonSet) => s.moves.map(m => normalMove(toID(m))).sort().join();
+/** Same species, item, ability and moves. */
+const sameCombo = (a: PokemonSet, b: PokemonSet) =>
+	a.species === b.species && toID(a.item) === toID(b.item) && toID(a.ability) === toID(b.ability) && moves(a) === moves(b);
 const sameSet = (a: PokemonSet, b: PokemonSet) => {
-	const moves = (s: PokemonSet) => s.moves.map(m => normalMove(toID(m))).sort().join();
 	const hp = (s: PokemonSet) => s.moves.some(m => toID(m).startsWith('hiddenpower')) ? toID(s.hpType ?? '') : '';
-	return a.species === b.species && toID(a.item) === toID(b.item) && toID(a.ability) === toID(b.ability) && moves(a) === moves(b) &&
-		(a.nature || 'Serious') === (b.nature || 'Serious') && JSON.stringify(a.evs) === JSON.stringify(b.evs) &&
+	return sameCombo(a, b) && (a.nature || 'Serious') === (b.nature || 'Serious') && JSON.stringify(a.evs) === JSON.stringify(b.evs) &&
 		JSON.stringify(a.ivs) === JSON.stringify(b.ivs) && hp(a) === hp(b);
 };
 
@@ -39,7 +41,7 @@ test('calcs on the prior match the calc run on the prior set, on the sim state',
 	const env = new Env({ worker: 1, battles: 4, seed: 'calc2-test', pool: POOL, turnCap: 300, record: 2, library: LIBRARY });
 	const rng = new PRNG(seedOf('calc2-test-actions'));
 	const expected = new Float32Array(N_CALCS);
-	let calcs = 0, differ = 0, mons = 0, notTrue = 0;
+	let calcs = 0, differ = 0, mons = 0, notTrue = 0, notCombo = 0;
 	const last = new Map<string, boolean>();
 	const examples: string[] = [];
 	while (env.counts.games < 8) {
@@ -74,6 +76,7 @@ test('calcs on the prior match the calc run on the prior set, on the sim state',
 						mons++;
 						const wrong = !sameSet(prior.set, set);
 						notTrue += +wrong;
+						notCombo += +!sameCombo(prior.set, set);
 						last.set(key, wrong);
 					}
 					const ps = prior.set;
@@ -107,5 +110,6 @@ test('calcs on the prior match the calc run on the prior set, on the sim state',
 	assert.ok(differ / calcs < 0.001, `${differ} of ${calcs} differ:\n${examples.join('\n')}`);
 	const lastWrong = [...last.values()].filter(x => x).length;
 	console.log(`${differ} of ${calcs} nonzero calcs differ; the prior set isn't the true set for ${notTrue} of ${mons} ` +
-		`(opposing mon, decision) pairs (${(100 * notTrue / mons).toFixed(1)}%), and for ${lastWrong} of ${last.size} mons at their last decision`);
+		`(opposing mon, decision) pairs (${(100 * notTrue / mons).toFixed(1)}%; its item, ability or moves for ${notCombo}), ` +
+		`and for ${lastWrong} of ${last.size} mons at their last decision`);
 });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadPool, SIDES, seedOf } from '../sim/battles.ts';
-import { type Battle, PRNG } from '../sim/showdown.ts';
+import { type Battle, PRNG, Teams } from '../sim/showdown.ts';
 import { randomLegal, step } from '../skeleton/drive.ts';
 import { Env } from '../skeleton/env.ts';
 import { kindOf } from '../skeleton/mask.ts';
@@ -128,4 +128,26 @@ test('version 2 records against the request, the sim and the tracker', () => {
 		`${records} records, ${revealedItems} items, ${revealedAbilities} abilities, ${revealedMoves} moves, ${ppChecked} PP`);
 	assert.equal(env.counts.invalid, 0);
 	console.log(`${records} records: ${revealedItems} opposing items, ${revealedAbilities} abilities and ${revealedMoves} moves shown; ${ppChecked} PP checked`);
+});
+
+test('an item handed over by Trick is not taken as the mon\'s own', () => {
+	// p1's Gholdengo Tricks its Choice Scarf onto Iron Treads and gets its Air Balloon. Showdown announces the
+	// balloon (\`-item\` with no \`[from]\`) before the Trick line, so a builder reading lines one by one would take
+	// it as Gholdengo's own item, and no library set would be consistent.
+	const p1 = 'Gholdengo||ChoiceScarf|GoodasGold|MakeItRain,ShadowBall,Trick,Recover|Timid|,,,252,4,252||,0,,,,|||';
+	const p2 = Teams.pack(Teams.import('Iron Treads @ Air Balloon\nAbility: Quark Drive\n- Stealth Rock\n- Earthquake')!);
+	const env = new Env({
+		worker: 0, battles: 1, seed: 0, pool: [], turnCap: 300, record: 2, library: LIBRARY,
+		games: id => id === 0 ? { seed: seedOf('trick-balloon'), teams: [p1, p2] } : null,
+	});
+	step(env, () => 12);
+	step(env, i => env.decisions[i].side === 0 ? 6 : 0); // Trick; Stealth Rock
+	const viewer = env.slots[0].players[1].builder!;
+	step(env, () => 0, () => { // after the turn's lines are fed and the records built
+		assert.equal(viewer.client.p1.team[0].item, 'airballoon', 'the balloon went to Gholdengo');
+		const { prior } = viewer.prior(0);
+		assert.ok(prior.set && prior.set.moves.has('trick'), 'a library set with Trick');
+		assert.notEqual(prior.set.item, 'airballoon');
+		assert.equal(viewer.noPrior.size, 0);
+	});
 });
