@@ -2,9 +2,13 @@
 // JSON in argv[2], which names the pipes' fds (`fds`: read, write). It sends a hello frame, then loops: a batch of records
 // for every open decision across its battles, then one action per record back, until a stop frame.
 // With `echo`, it sends the same batch of `echo` blank records every step and plays no battles: that
-// times the transport alone.
+// times the transport alone. With `games`, a list of {seed, teams}, game i plays games[i] (the eval runner's
+// schedule, tyche/eval/run.py); games past the list are drawn from `pool`. With `maskCheck`, it tries every
+// action of every decision on a copy of the battle before applying any (worker/eval/probe.ts), and adds the
+// counts to its stats frame.
+import { MaskCheck } from '../eval/probe.ts';
 import { PIN } from '../sim/showdown.ts';
-import { loadPool } from '../sim/battles.ts';
+import { type GameSpec, loadPool } from '../sim/battles.ts';
 import { Env } from './env.ts';
 import { FRAME, HEADER_BYTES, Pipe, RESET_STATS } from './frames.ts';
 import { LAYOUT, OFFSET, RECORD_WORDS } from './record.ts';
@@ -12,10 +16,12 @@ import { VOCAB } from './vocab.ts';
 
 interface Config {
 	worker: number, battles: number, seed: string | number, pool: string, turnCap: number, fds: [number, number], echo?: number,
+	games?: GameSpec[], maskCheck?: boolean,
 }
 const cfg: Config = JSON.parse(process.argv[2]);
 const pipe = new Pipe(...cfg.fds);
-pipe.sendJSON(FRAME.hello, { layout: LAYOUT, vocab: VOCAB, pin: PIN, node: process.version, config: cfg });
+const { games, ...shown } = cfg;
+pipe.sendJSON(FRAME.hello, { layout: LAYOUT, vocab: VOCAB, pin: PIN, node: process.version, config: { ...shown, games: games?.length } });
 
 const ENDED_WORDS = 4;
 let transfer = 0, frames = 0, window0 = performance.now(), cpu0 = process.cpuUsage();
@@ -70,14 +76,18 @@ if (cfg.echo) {
 	const env = new Env({
 		worker: cfg.worker, battles: cfg.battles, seed: cfg.seed, pool: loadPool(cfg.pool), turnCap: cfg.turnCap,
 		log: msg => process.stderr.write(`worker ${cfg.worker}: ${msg}\n`),
+		// Past the list, games[id] is undefined, and Env draws from the pool.
+		games: games && (id => games[id]),
 	});
+	const check = cfg.maskCheck ? new MaskCheck() : null;
 	let ended = env.ended.slice();
 	for (;;) {
 		const records = env.collect();
 		const batch = batchFrame(records, ended.length);
 		for (const [i, e] of ended.entries()) batch.ints.set([e.game, e.winner, e.truncated, e.turns], ENDED_WORDS * i);
 		env.encode(batch.ints, batch.floats, batch.at);
-		const reply = exchange(batch.frame, records, () => env.stats());
+		check?.run(env, batch.ints, batch.at);
+		const reply = exchange(batch.frame, records, () => ({ ...env.stats(), ...(check && { maskCheck: check.report() }) }));
 		if (!reply) break;
 		if (reply.reset) {
 			env.resetStats();
