@@ -1,5 +1,5 @@
 // Writes the mask check's purpose-built pools (tyche/eval/maskcheck.py), for request kinds v1's teams rarely or
-// never produce. Battle doesn't validate teams, and these aren't legal NatDex OU teams.
+// never produce. Both validate for gen9nationaldex (scripts/validate-pool.ts), but aren't meant as OU teams.
 // - trap.jsonl: Magnet Pull's species against Steel types, for maybeTrapped. A Magnet Pull holder traps a Steel
 //   type without revealing it (maybeTrapped, and the switch is [Unavailable choice]); the same species with another
 //   ability shows maybeTrapped too, and the switch goes through.

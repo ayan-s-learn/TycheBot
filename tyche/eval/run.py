@@ -1,7 +1,7 @@
 """The eval runner: agent A against agent B in duplicate pairs (plan.md, Evaluation: Pairings).
 
 A pair is two games with the same battle seed and the same team in each seat; A holds p1 in the first and p2 in the
-second, so each agent plays both teams from both seats. Pair k's seed and teams follow from (--seed, k), drawn
+second, so each agent plays both teams and both seats, each team from its own seat. Pair k's seed and teams follow from (--seed, k), drawn
 uniformly from the pool's training teams, so the game list doesn't depend on the worker count. Worker w plays its
 share of the pairs as games 0, 1, 2, ... of a fixed schedule (worker/skeleton/main.ts, `games`), A in seat g % 2 of
 game g. docs/areas/eval.md documents the output.
