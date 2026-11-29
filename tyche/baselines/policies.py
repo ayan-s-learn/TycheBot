@@ -32,8 +32,8 @@ class Random:
 def damage_vs_active(records):
     """[b, 6, 4]: own mon i's move j against the opposing active, as the record's calcs give it (0 with none active).
 
-    Version 1 puts opposing mons in Team Preview order and flags the active one; version 2 keeps the opposing
-    active in column 0 (docs/areas/env-workers.md), so this is the one line that changes."""
+    It weights the calcs' defender axis by the `active` flags, so it doesn't depend on the opposing mons' order.
+    Version 2 has the same `calcs` and `active` fields, in its own order (docs/areas/env-workers.md); untested there."""
     return (records["calcs"][:, 0] * records["active"][:, None, None, 6:]).sum(-1)
 
 

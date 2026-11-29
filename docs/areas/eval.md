@@ -5,7 +5,7 @@ The baselines (random, max-damage), the eval runner that plays them and checkpoi
 ## Status (2026-11-28)
 
 - Works on record version 1, on v1's training teams: the four results T14 ran (T14, Result: Eval results), and the mask check passing on 10,000 requests from each of four sources.
-- Version 2 (v0-lite's record) needs `damage_vs_active` changed (Policies), and the runner and the check pointed at `worker/obs/main.ts`, whose config already takes `games`.
+- Version 2 (v0-lite's record), not tried: `MaxDamage` should read it unchanged (Policies); the runner needs `Group` to pass `main` and `record` to T16's `Worker`, and `worker/obs/main.ts` already takes `games`. The mask check would need `MaskCheck.run` to use `env.recordWords` and `env.maskOffset`, and `worker/obs/main.ts` to take `maskCheck`, but its result already carries to version 2 (Mask check, Scope).
 
 ## Code
 
@@ -26,7 +26,7 @@ A policy has `act(records) -> actions`: a batch of version 1 records (a numpy ar
 
 - `Random`: uniform over the legal actions.
 - `Skeleton`: samples from the checkpoint's policy, as T09's eval did.
-- `MaxDamage`: reads `calcs` through `damage_vs_active`, own mon i's move j against the opposing active. For version 2, where the opposing active is column 0, that function is the one to change. **On version 1 it reads the opponents' true sets,** since the record's calcs do; version 2's reads D7's prior. Its rules:
+- `MaxDamage`: reads `calcs` through `damage_vs_active`, own mon i's move j against the opposing active. It weights the defender axis by the `active` flags, so it doesn't depend on the opposing mons' order, and version 2 has the same fields. **On version 1 it reads the opponents' true sets,** since the record's calcs do; version 2's reads D7's prior. Its rules:
   - Move decision: the legal plain move of the own active (mon 0) with the highest calc, Mega Evolving with it when that is legal. No Z-Moves: the calcs don't cover them. Ties, and all calcs 0, go to the lowest index. When the move list shrinks (a locked move, Recharge, Struggle), action 0 is the only legal plain move, so it takes it with no special case, and Showdown sends no `canMegaEvo` with a locked move or Struggle (`getMoveRequestData`).
   - Forced switch: the bench mon whose best move has the highest calc against the opposing active, ties to the lowest index.
   - Team Preview: leads with team slot 1. It never switches voluntarily.
@@ -57,7 +57,7 @@ It prints the output without `pairList`. The output, a JSON object:
 
 The Wilson interval treats the 1,000 games as independent. A pair's two games are negatively correlated: when one team is much stronger, it wins its game whichever agent holds it, so the pair splits. In random against random, 283 of 500 pairs split, against 250 for independent games. So the interval is likely wider than the true one.
 
-Runs are deterministic: the game list follows from `--seed`, `--pairs` and the pool, and actions from the seeds and the order batches arrive in, which `gather` fixes. Each of T14's four results reran to an identical output.
+Runs with the same arguments are deterministic: the game list follows from `--seed`, `--pairs` and the pool, and actions from the seeds and the order batches arrive in, which `gather` fixes. Each of T14's four results reran to an identical output. `--workers` and `--battles` don't change the game list, but they do change outcomes, since the policies draw from their generators in batch order.
 
 ## Mask check
 
@@ -68,7 +68,7 @@ At each decision, before any action is applied, the worker serializes the battle
 - `ignored`: a masked-in action the sim accepts but carries out as something else.
 - `unavailable`: a masked-in action rejected as `[Unavailable choice]`, which comes with an updated request. Expected: a switch offered under `maybeTrapped`, when a hidden Magnet Pull traps the mon.
 
-Request kinds counted: `preview`, `move`, `switch` (forced), `trapped`, `maybeTrapped`, `mega` (`canMegaEvo`), `zmove` (any `canZMove`), `locked` (the move list is shorter than the mon's moves: a locked move, Recharge or Struggle), and `queued` (a forced switch while the player's own switch is queued, which the env tracks in `Player.queued`).
+Request kinds counted: `preview`, `move`, `switch` (forced), `trapped` (with the full move list: the sim marks every locked move trapped too, and those count as `locked`), `maybeTrapped`, `mega` (`canMegaEvo`), `zmove` (any `canZMove`), `locked` (the move list is shorter than the mon's moves: a locked move, Recharge or Struggle), and `queued` (a forced switch while the player's own switch is queued, which the env tracks in `Player.queued`).
 
 ```bash
 uv run python -m tyche.eval.maskcheck --out <file.json> [--requests 10000] [--workers 10] [--battles 4] [--seed 0] [--checkpoint tasks/T09-skeleton/runs/train-0/net.pt]
@@ -83,11 +83,12 @@ Sources, each played until at least `--requests` decisions have been checked:
 | `trap` | `tyche/eval/teams/trap.jsonl`: Magnet Pull's species, with and without it, and Steel types | uniform random | 300 |
 | `eject` | `tyche/eval/teams/eject.jsonl`: Intimidate users holding Eject Pack, one move each | uniform random | 30 (Gotchas) |
 
-The output has `pass` (no `maskedOut` in any source), `failures` summed, `kinds` (the two sampled sources summed, then each built pool), `rare` (kinds under 100 in the sampled sources), and per source the counts, the workers' own `[Invalid choice]` count (`invalidChoices`), games finished, and up to 20 failure examples with their requests. A rerun gives identical output.
+The output has `pass` (no `maskedOut` in any source), `failures` summed, `kinds` (the two sampled sources summed, then each built pool), `rare` (kinds under 100 in the sampled sources), and per source the counts, the workers' own `[Invalid choice]` count (`invalidChoices`), games finished, and up to 20 failure examples with their requests. A rerun gives identical output. The command exits with status 1 if `pass` is false.
 
 Scope:
 - `maybeTrapped` and `queued` don't occur on v1's training teams (0 of 20,097 sampled requests): NatDex OU bans Arena Trap and Shadow Tag, v1 has no Magnet Pull species, and no Eject Pack. The built pools cover them.
 - Ultra Burst has no action (env-workers, Actions), and no pool team holds Ultranecrozium Z, so it isn't checked.
+- After Revival Blessing, the forced switch takes only a fainted mon. The mask handles it, and `probe.test.ts` scripts it, but no pool has the move, so the command doesn't sample it.
 - **The result holds while `worker/skeleton/mask.ts` and the queued-switch tracking in `env.ts` (`feed`, `apply`) are unchanged.** The mask depends on the request and that tracking, not on the record version, so it carries to v0-lite. Rerun the check after any change to either.
 
 ## Worker config

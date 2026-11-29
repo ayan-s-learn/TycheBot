@@ -61,6 +61,26 @@
 
 ## Progress
 
+### 2026-11-28, review pass 1 fixes (partial)
+
+```text
+State: active
+Verified: review pass 1 (independent Opus agent) found no important bugs and reproduced all four evals and the
+  mask check. Fixed since: Revival Blessing in writeMask and the probe (mask.test.ts, probe.test.ts; the revive test
+  fails on the old mask), `trapped` counted apart from locked moves, maskcheck.py exits 1 on failure, an
+  inverted-mask planted test, the damage_vs_active docstring, eval.md and README text. tsc and the probe and mask
+  tests pass.
+Pending: the mask check rerun after the mask.ts change (results/maskcheck.json), and the four evals rerun to
+  confirm they are unchanged; the Mask check table's trapped row and eval.md's rare kinds then need the new counts
+  (trapped proper was 28 of 130 sampled, per the reviewer).
+Next: rerun `uv run python -m tyche.eval.maskcheck --out tasks/T14-eval-baselines/results/maskcheck.json` and the
+  four Outputs commands to scratch; update the counts; run the full tests; commit; then review pass 2.
+Handoff: open
+```
+
+No mask fix was needed for v1's teams; the Revival Blessing fix in `mask.ts` is latent there (no pool team has the move).
+
+
 ### 2026-11-28, session 1 (final)
 
 ```text
@@ -72,7 +92,6 @@ Pending: the user's review and two review passes (workflow.md, Task session, ste
 Next: apply review fixes, then add the Reviewed: line.
 ```
 
-No mask fix was needed, so `env.ts`, `mask.ts` and `mask.test.ts` are unchanged.
 
 ### 2026-11-28, session 1
 
@@ -101,7 +120,7 @@ No ties, no cutoffs, and 0 `[Invalid choice]` and 0 `[Unavailable choice]` in an
 - Random against random: 50.1%, and the interval includes 50%. Max-damage wins 98.6% against random, above the brief's ~85% stop line.
 - **Max-damage here reads the opponents' true sets** (record version 1's calcs), so it is stronger than the version 2 max-damage that v0-lite will face, which reads D7's prior.
 - T09's checkpoint was trained on v0's stub pool. On v1's teams it wins 95.6% against random, against T09's 98.2% on v0. It wins 24.2% against max-damage. That is context for v0-lite's bar (≥60% against max-damage): a 10-minute skeleton is far below it, against a max-damage that sees true sets.
-- The intervals are likely wider than the true ones, since a pair's two games are negatively correlated (eval.md, Eval runner).
+- In random against random (283 of 500 pairs split, against 250 for independent games) and the checkpoint against max-damage (200 against ~183), a pair's games are negatively correlated, so those intervals are likely wider than the true ones (eval.md, Eval runner). In the two lopsided runs against random, pair outcomes match independent games.
 
 ### Mask check
 
@@ -153,6 +172,8 @@ Defaults: 500 pairs on 10 workers of 32 battles, seed 0, for the runner; 10,000 
 - **docs/areas/env-workers.md, Code:** the `frames.ts`, `main.ts` row becomes "The Node end of the transport, and the worker process. `main.ts` also takes a game schedule (`games`) and `maskCheck` ([eval](eval.md), Worker config)", and the `showdown.ts` row "Showdown's `dist/` at the pin (`sim/index`, `battle` and `state`), loaded with `require`".
 - **docs/areas/env-workers.md, Transport,** after the sentence ending "`[Invalid choice]` lines.": "`worker/skeleton/main.ts` also takes `games`, a list of `{seed, teams}` that game i plays in order, and `maskCheck` ([eval](eval.md), Worker config)." T16's version 2 config takes `games` in the same format.
 - **When T16's `env.ts` merges,** `games` returning undefined closes the slot instead of drawing from the pool. Then the comment above `games` in `worker/skeleton/main.ts` becomes "Past the list, games[id] is undefined, and the slot closes"; eval.md's Worker config says the same; and `extra` in `tyche/eval/run.py`, which plays the pool games, can go. Rerun `tyche/eval/test_eval.py` after the merge.
+- **docs/areas/env-workers.md, Actions,** after the sentence ending "is masked (Gotchas).": "After Revival Blessing, the forced switch allows only fainted mons (the request marks the active mon `reviving`)."
+- **AGENTS.md, Conventions, Re-pin Showdown monthly:** after "rerun the tests that exist", add "and the mask check (`uv run python -m tyche.eval.maskcheck --out <file>`, docs/areas/eval.md)", since a re-pin can change the requests the mask reads.
 - **plan.md, Phase 1 exit, Action masks:** append "The sampled check passed on 2026-11-28 on record version 1 (T14; eval.md, Mask check). Rerun it after any change to `mask.ts` or to `env.ts`'s queued-switch tracking."
 - **For the v0-lite brief** (checklist): T09's checkpoint wins 24.2% against version 1's max-damage (Result: Eval results).
 - `Workers` (`tyche/transport/workers.py`, T16's) could take a config per worker, which would replace `Group` in `tyche/eval/group.py`.

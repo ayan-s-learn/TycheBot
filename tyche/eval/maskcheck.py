@@ -99,6 +99,8 @@ def main():
         json.dump(out, f, indent=1)
     json.dump({k: v for k, v in out.items() if k != "sources"}, sys.stdout, indent=1)
     print()
+    if not out["pass"]:
+        sys.exit("mask check failed: a legal action was masked out")
 
 
 if __name__ == "__main__":

@@ -14,16 +14,28 @@ const pack = (text: string) => Teams.pack(Teams.import(text));
 const scripted = (p1: string, p2: string, seed: string) =>
 	new Env({ worker: 0, battles: 1, seed: 0, pool: [], turnCap: 300, games: () => ({ seed: seedOf(seed), teams: [pack(p1), pack(p2)] }) });
 
-test('on random games of v1 training teams, no failures, and every kind of the common ones is seen', () => {
+test('on random games of v1 training teams, no failures; with every mask inverted, every probe fails', () => {
 	const env = new Env({ worker: 0, battles: 4, seed: 'probe-test', pool: POOL, turnCap: 300 });
-	const check = new MaskCheck();
+	const check = new MaskCheck(), inverted = new MaskCheck();
 	const rng = new PRNG(seedOf('probe-test-actions'));
-	while (env.counts.games < 4) step(env, (_, mask) => randomLegal(mask, k => rng.random(k)), s => check.run(env, s.ints, 0));
-	const r = check.report();
+	while (env.counts.games < 3) {
+		step(env, (_, mask) => randomLegal(mask, k => rng.random(k)), s => {
+			check.run(env, s.ints, 0);
+			const flipped = s.ints.slice();
+			for (let n = 0; n < s.n; n++) {
+				for (let a = 0; a < 18; a++) flipped[n * RECORD_WORDS + OFFSET.mask + a] ^= 1;
+			}
+			inverted.run(env, flipped, 0);
+		});
+	}
+	const r = check.report(), x = inverted.report();
 	assert.deepEqual(r.failures, { maskedOut: 0, invalid: 0, ignored: 0 }, JSON.stringify(r.examples[0]));
 	assert.equal(r.probes, 18 * r.requests);
 	for (const k of ['preview', 'move', 'switch', 'mega', 'zmove'] as const) assert.ok(r.kinds[k] > 0, k);
 	assert.ok(r.legal > r.requests && r.maskedIn >= r.legal);
+	// Every action the sim carries out is now left out, and every one it doesn't is let in and fails or is unavailable.
+	assert.equal(x.failures.maskedOut, r.legal);
+	assert.equal(x.failures.invalid + x.failures.ignored + x.unavailable, r.probes - r.maskedIn);
 });
 
 test('a mask that leaves out a legal action, or lets in an illegal one, is caught', () => {
@@ -76,6 +88,30 @@ for (const [ability, outcome] of [['Magnet Pull', 'unavailable'], ['Sturdy', 'sw
 		assert.deepEqual(r.failures, { maskedOut: 0, invalid: 0, ignored: 0 });
 	});
 }
+
+test('after Revival Blessing, the fainted mon is the one legal pick, and the check sees it', () => {
+	const env = scripted(
+		'Magikarp\nAbility: Swift Swim\nLevel: 1\n- Splash\n\nPawmot\nAbility: Natural Cure\n- Revival Blessing\n\n' +
+			'Blissey\nAbility: Natural Cure\n- Soft-Boiled',
+		'Garchomp\nAbility: Rough Skin\n- Earthquake', 'revival');
+	const check = new MaskCheck();
+	let revives = 0;
+	for (let s = 0; s < 6 && !revives; s++) {
+		step(env, (i, mask) => {
+			const d = env.decisions[i];
+			if (d.side === 0 && d.request.side.pokemon.some(m => m.reviving)) {
+				revives++;
+				const mons = d.request.side.pokemon, picks = [...mask.keys()].filter(a => mask[a]);
+				assert.deepEqual(picks.map(a => mons[a - 12].ident), ['p1: Magikarp']); // fainted; Pawmot is active, first
+				assert.ok(mons[picks[0] - 12].condition.endsWith(' fnt'));
+			}
+			if (d.request.teamPreview) return 12;
+			return d.request.forceSwitch ? mask.indexOf(1, 12) : 0; // Pawmot uses Revival Blessing
+		}, st => check.run(env, st.ints, 0));
+	}
+	assert.equal(revives, 1);
+	assert.deepEqual(check.report().failures, { maskedOut: 0, invalid: 0, ignored: 0 });
+});
 
 test('the forced switch while the player\'s own switch is queued is counted and passes', () => {
 	// T02's case, as in mask.test.ts: Landorus-T comes in first, and its Intimidate sets off Great Tusk's Eject

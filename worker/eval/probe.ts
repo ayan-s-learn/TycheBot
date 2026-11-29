@@ -9,8 +9,9 @@ import { KIND, OFFSET, RECORD_WORDS } from '../skeleton/record.ts';
 import { SIDES, type Side } from '../sim/battles.ts';
 import { type Battle, State } from '../sim/showdown.ts';
 
-/** Request kinds counted. `locked`: the move list shrank (a locked move, Recharge or Struggle). `queued`: a
- * forced switch while the player's own switch is queued (Eject Pack, set off by Intimidate). */
+/** Request kinds counted. `locked`: the move list shrank (a locked move, Recharge or Struggle). `trapped`: trapped
+ * with the full move list, since the sim marks every locked move trapped too. `queued`: a forced switch while the
+ * player's own switch is queued (Eject Pack, set off by Intimidate). */
 export const KINDS = ['preview', 'move', 'switch', 'trapped', 'maybeTrapped', 'mega', 'zmove', 'locked', 'queued'] as const;
 const FAILURES = ['maskedOut', 'invalid', 'ignored'] as const;
 const EXAMPLES = 20;
@@ -32,7 +33,8 @@ export function probe(saved: string, side: Side, choice: string): string {
 		copy.sides[side].choose(choice);
 		// A locked move accepts `mega` and `zmove` and ignores them, so what counts is the action queued.
 		const action = copy.sides[side].choice.actions[0] as any;
-		if (action.choice === 'instaswitch') return 'switch'; // a forced switch mid-turn
+		// A forced switch is queued as `instaswitch`, and the pick after Revival Blessing as `revivalblessing`.
+		if (action.choice === 'instaswitch' || action.choice === 'revivalblessing') return 'switch';
 		if (action.choice !== 'move') return action.choice;
 		return action.zmove ? 'zmove' : action.mega ? 'mega' : 'move';
 	} catch (e) {
@@ -58,12 +60,13 @@ export function kindsOf(r: Request, queued: string | null): (typeof KINDS[number
 	if (k !== KIND.move) return kinds;
 	kinds.push('move');
 	const a = r.active![0] as NonNullable<Request['active']>[number] & { maybeTrapped?: boolean };
-	if (a.trapped) kinds.push('trapped');
+	const own = r.side.pokemon.find(p => p.active) as { moves: string[] } | undefined;
+	const locked = !!own && a.moves.length < own.moves.length;
+	if (a.trapped && !locked) kinds.push('trapped');
 	if (a.maybeTrapped) kinds.push('maybeTrapped');
 	if (a.canMegaEvo) kinds.push('mega');
 	if (a.canZMove?.some(z => z)) kinds.push('zmove');
-	const own = r.side.pokemon.find(p => p.active) as { moves: string[] } | undefined;
-	if (own && a.moves.length < own.moves.length) kinds.push('locked');
+	if (locked) kinds.push('locked');
 	return kinds;
 }
 

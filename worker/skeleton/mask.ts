@@ -17,7 +17,8 @@ export interface Request {
 		canZMove?: ({ move: string } | null)[];
 		trapped?: boolean;
 	}[];
-	side: { pokemon: { ident: string, active: boolean, condition: string }[] };
+	/** `reviving`: the active mon used Revival Blessing, and the forced switch picks a fainted mon to revive. */
+	side: { pokemon: { ident: string, active: boolean, condition: string, reviving?: boolean }[] };
 }
 
 export function kindOf(r: Request): number {
@@ -41,8 +42,11 @@ export function writeMask(r: Request, queued: string | null, out: Int32Array, of
 		return;
 	}
 	if (r.forceSwitch) {
+		// After Revival Blessing the sim takes only a fainted mon (sim/side.ts, chooseSwitch).
+		const reviving = mons.some(m => m.reviving);
 		for (let j = 0; j < mons.length; j++) {
-			if (benched(j) && monName(mons[j].ident) !== queued) out[offset + SWITCH + j] = legal = 1;
+			const ok = reviving ? mons[j].condition.endsWith(' fnt') : benched(j) && monName(mons[j].ident) !== queued;
+			if (ok) out[offset + SWITCH + j] = legal = 1;
 		}
 	} else {
 		const a = r.active![0];
