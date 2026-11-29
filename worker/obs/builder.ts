@@ -34,8 +34,10 @@ class Shown {
 	 * then: Showdown announces an Air Balloon (`-item` with no `[from]`) before the Trick line that hands it over.
 	 */
 	pending = '';
-	/** It has been given an item (Trick, Thief, Pickpocket, Bestow, Pickup): items shown since aren't its own. */
+	/** It has been given an item (Trick, Thief, Pickpocket, Magician, Bestow, Pickup, Recycle): items shown since aren't its own. */
 	gained = false;
+	/** Items the tracker puts on it that came from another mon: a berry Flung at it, or one it ate with Bug Bite. */
+	notOwn = new Set<string>();
 	ability = '';
 	/** It changed forme for good (a Mega, `detailschange`): abilities shown since aren't its base ability. */
 	frozen = false;
@@ -160,6 +162,11 @@ export class Builder {
 		const subject = IDENT.test(parts[2] ?? '') && parts[2].startsWith(this.foe) ? this.client.getPokemon(parts[2] as any) : null;
 		const sk = subject ? opp.team.indexOf(subject) : -1;
 		while (this.shown.length < opp.team.length) this.shown.push(new Shown());
+		// The tracker sets the healed mon's item from `-heal|MON|...|[from] item: X|[of] FLINGER`, and from the heal
+		// after `-enditem|MON|X|[from] stealeat|[move] Bug Bite|[of] EATER`, though neither mon held X.
+		const from = kwArg(parts, '[from]');
+		if (type === '-heal' && from.startsWith('item: ') && kwArg(parts, '[of]')) this.notOwn(parts[2], from.slice(6));
+		if (type === '-enditem' && from === 'stealeat') this.notOwn(kwArg(parts, '[of]'), parts[3]);
 		if (type === '-activate') {
 			const effect = toID((parts[3] ?? '').replace(/^(move|ability): /, ''));
 			// -activate|SOURCE|Skill Swap|TARGET'S ABILITY|SOURCE'S ABILITY|[of] TARGET, for Wandering Spirit too.
@@ -175,7 +182,6 @@ export class Builder {
 			if (type === 'detailschange') s.frozen = true;
 			else if (type === '-transform') s.changed = true;
 			else if (type === '-ability') {
-				const from = kwArg(parts, '[from]');
 				if (from && !(from === `ability: ${parts[3]}` && !kwArg(parts, '[of]'))) {
 					// -ability|MON|NEW|OLD|[from] move: Entrainment...; Trace shows no old ability.
 					const before = from === 'ability: Trace' ? 'Trace' : parts[4]?.startsWith('[') ? '' : parts[4];
@@ -190,8 +196,8 @@ export class Builder {
 			if (p.ability && p.ability !== this.snap.ability[k] && !s.ability && !s.frozen && !s.changed) s.ability = p.ability;
 			if (GAINED.has(p.itemEffect)) [s.gained, s.pending] = [true, ''];
 			if (!s.gained && !s.item) {
-				if (p.item && p.item !== this.snap.item[k]) s.pending = p.item;
-				else if (p.lastItem && p.lastItem !== this.snap.last[k]) s.item = p.lastItem;
+				if (p.item && p.item !== this.snap.item[k] && !s.notOwn.has(p.item)) s.pending = p.item;
+				else if (p.lastItem && p.lastItem !== this.snap.last[k] && !s.notOwn.has(p.lastItem)) s.item = p.lastItem;
 			}
 			if (s.changed && !opp.active.includes(p)) s.changed = false;
 		}
@@ -201,6 +207,12 @@ export class Builder {
 	 * An opposing mon's ability was replaced (Skill Swap, Mummy, Entrainment, Trace): `before` is what it had, its
 	 * base ability if nothing had replaced it yet. Abilities it shows until it leaves the field aren't its own.
 	 */
+	private notOwn(ident: string, item: string) {
+		const p = IDENT.test(ident) && ident.startsWith(this.foe) ? this.client.getPokemon(ident as any) : null;
+		const k = p ? this.client[this.foe].team.indexOf(p) : -1;
+		if (k >= 0) this.shown[k].notOwn.add(toID(item));
+	}
+
 	private replaced(ident: string, before: string) {
 		if (!IDENT.test(ident) || !ident.startsWith(this.foe)) return;
 		const p = this.client.getPokemon(ident as any);

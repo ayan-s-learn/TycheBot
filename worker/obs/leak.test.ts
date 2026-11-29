@@ -8,7 +8,7 @@
 // The tensorizer's part (bit-identical records give bit-identical tensors) is tyche/obs/test_obs.py.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { drawGame, type GameSpec, loadPool, SIDES, seedOf } from '../sim/battles.ts';
+import { drawGame, Game, type GameSpec, loadPool, SIDES, seedOf } from '../sim/battles.ts';
 import { Dex, extractChannelMessages, PRNG, Teams, toID } from '../sim/showdown.ts';
 import { randomLegal, step } from '../skeleton/drive.ts';
 import { Env, type Slot } from '../skeleton/env.ts';
@@ -44,14 +44,20 @@ function rebuild(side: 0 | 1, own: PokemonSet[], transcript: Entry[]) {
 }
 /**
  * Asserts that the lines a builder was fed are the player's own channel of the battle's log, extracted here
- * independently of the env (`|t:|` clock lines left out, as the builder leaves them out). The game's last update
- * comes after the last decision, so it is never fed: the fed lines are the channel up to there.
+ * independently of the env (`|t:|` clock lines left out, as the builder leaves them out), and that every request
+ * it was fed or built from is the player's own. The game's last update comes after the last decision, so it is
+ * never fed: the fed lines are the channel up to there.
  */
 function checkStream(slot: Slot, side: 0 | 1) {
 	const id = (side + 1) as 1 | 2;
 	const channel = extractChannelMessages(slot.game.battle.log.join('\n'), [id])[id]
 		.flatMap(c => c.split('\n')).filter(l => l.startsWith('|') && !l.startsWith('|t:|'));
-	const fed = slot.players[side].builder!.transcript!.filter((e): e is string => typeof e === 'string' && !e.startsWith('|request|'));
+	const transcript = slot.players[side].builder!.transcript!;
+	for (const e of transcript) {
+		const request = typeof e !== 'string' ? e.request : e.startsWith('|request|') ? e.slice(9) : null;
+		if (request) assert.equal(JSON.parse(request).side.id, SIDES[side], `game ${slot.id} ${SIDES[side]}: fed the other side's request`);
+	}
+	const fed = transcript.filter((e): e is string => typeof e === 'string' && !e.startsWith('|request|'));
 	assert.ok(fed.length > 0 && channel.length - fed.length < 100, `game ${slot.id} ${SIDES[side]}: ${fed.length} lines fed of ${channel.length}`);
 	assert.deepEqual(fed, channel.slice(0, fed.length), `game ${slot.id} ${SIDES[side]}: the builder was fed other lines than its channel`);
 }
@@ -136,7 +142,8 @@ const VARIANTS: { [name: string]: Variant } = {
 	hiddenPowerType: s => {
 		const i = s.moves.findIndex(m => toID(m).startsWith('hiddenpower'));
 		if (i < 0) return false;
-		const type = toID(s.hpType) === 'fire' ? 'Grass' : 'Fire';
+		// The type is in the move's name when the set leaves hpType blank.
+		const type = (toID(s.hpType) || toID(s.moves[i]).slice('hiddenpower'.length)) === 'fire' ? 'Grass' : 'Fire';
 		s.moves[i] = `Hidden Power ${type}`;
 		s.hpType = type;
 		return true;
@@ -161,6 +168,14 @@ test('paired games differing only in hidden opposing content give bit-identical 
 				if (!variant(changed[m])) continue;
 				const p1 = POOL[(t * 7 + m + 3) % POOL.length];
 				const specs: GameSpec[] = [POOL[t], Teams.pack(changed)].map(p2 => ({ seed: seedOf('leak-pair', name, pairs), teams: [p1, p2] }));
+				// Skip a variant that leaves the set as the sim fills it in unchanged.
+				const filled = specs.map(spec => {
+					const game = new Game(spec);
+					const sets = JSON.stringify(game.sets[1]);
+					game.destroy();
+					return sets;
+				});
+				if (filled[0] === filled[1]) continue;
 				const runs = specs.map(spec => {
 					const records = new Map<string, Int32Array[]>();
 					let transcript: Entry[] = [];
@@ -177,8 +192,11 @@ test('paired games differing only in hidden opposing content give bit-identical 
 				});
 				const [a, b] = runs;
 				let n = 0;
+				// Up to the first stream line that differs. The player's own requests may differ before then (they are
+				// checked to be its own in checkStream), and records built after them must still match.
 				for (let i = 0; i < a.transcript.length && i < b.transcript.length; i++) {
 					const x = a.transcript[i], y = b.transcript[i];
+					if (typeof x === 'string' && typeof y === 'string' && x.startsWith('|request|') && y.startsWith('|request|')) continue;
 					if (typeof x === 'string' || typeof y === 'string') {
 						if (x !== y) break;
 						continue;
@@ -191,7 +209,7 @@ test('paired games differing only in hidden opposing content give bit-identical 
 				pairs++;
 			}
 		}
-		assert.ok(pairs > 0, name);
+		assert.ok(pairs > 0 && beyondTurn1 > 0, `${name}: ${pairs} pairs, ${beyondTurn1} decisions compared after turn 1`);
 		report.push(`${name}: ${pairs} pairs, ${compared} decisions compared, ${beyondTurn1} after turn 1`);
 	}
 	console.log(report.join('\n'));

@@ -105,19 +105,21 @@ All three parts pass, as tests (`worker/obs/leak.test.ts`, `tyche/obs/test_obs.p
 | An unrevealed move | 6 | 238 | 213 |
 | Item | 6 | 217 | 186 |
 | Ability | 6 | 270 | 234 |
-| Hidden Power's type | 6 | 266 | 230 |
+| Hidden Power's type | 6 | 247 | 213 |
 | Urshifu's forme (Rapid-Strike to Single Strike) | 5 | 48 | 35 |
 
-  The test caps it at 6 pairs per variant (5 for the forme, since v1's training teams have 5 Urshifu-Rapid-Strike), so this part is small. The forme and spread changes diverge soonest, at about 10 and 13 decisions per pair; a spread change shows at the first damage line, as the brief expected.
+  The test caps it at 6 pairs per variant (5 for the forme, since v1's training teams have 5 Urshifu-Rapid-Strike), so this part is small. One Hidden Power pair used to change nothing (a set with the type only in the move's name); pairs whose sets come out equal are now skipped, and each variant must compare decisions after turn 1. The forme and spread changes diverge soonest, at about 10 and 13 decisions per pair; a spread change shows at the first damage line, as the brief expected.
 - **Tensors:** bit-identical records give bit-identical tensors, record order doesn't leak between records, and the input isn't changed.
 - **Power,** one-off edits, reverted:
   - Planting the true opposing item into the record made the rebuild fail at decision 0 and the paired item variant fail at its first decision.
   - Feeding p1 Showdown's omniscient channel (review pass 1's plant, in `worker/sim/battles.ts`) passed both stream parts before the channel check; with it, both fail.
+  - Feeding each player the other's requests (review pass 2's plant) passed both before requests were checked; now both fail. The paired part also stopped at any differing input, requests included; it now stops only at a differing stream line.
+  - A tensorizer scaling by the batch's maximum (review pass 2's plant) passed the purity test; tensorizing records one at a time now catches it.
 
 ### Records against the sim, and calcs on the prior
 
-- **Records** (`worker/obs/record.test.ts`, 12 random games, 2,076 records): 7,348 PP checks, and 4,539 opposing items, 3,642 abilities and 17,613 moves the record calls revealed, all as the sim holds them; fainted opposing mons' abilities are skipped (env-workers.md, Gotchas: a fainted Mega reverts). Since review pass 1 it also checks weather, terrain, Trick Room, hazards and screens (387 records with weather or terrain, 1,473 hazards), the actives' volatiles, types and boosts (198 volatiles), and the sign of 7,174 damage and heal events. `noPrior` is 0. Two scripted games cover an item handed over by Trick and Skill Swap from either side.
-- **Calcs on the prior** (`worker/obs/calcs.test.ts`, 8 random games): **0 of 130,837 nonzero calcs differ** from calcs on the prior set the builder chose, with everything the player sees taken from the sim instead of the tracker; the test asserts 0. It goes through the same `Calcs.compute`, so it checks the calc inputs; the choice of set is tested apart (`prior.test.ts`).
+- **Records** (`worker/obs/record.test.ts`, 12 random games, 2,076 records): 7,348 PP checks, and 4,539 opposing items, 3,642 abilities and 17,613 moves the record calls revealed, all as the sim holds them; fainted opposing mons' abilities are skipped (env-workers.md, Gotchas: a fainted Mega reverts). Since review pass 1 it also checks weather, terrain, Trick Room, hazards and screens (387 records with weather or terrain, 1,473 hazards), the actives' volatiles, types and boosts (198 volatiles), and the sign of 7,174 damage and heal events. `noPrior` is 0. Scripted games cover an item handed over by Trick, Skill Swap from either side, and a berry Flung at a mon.
+- **Calcs on the prior** (`worker/obs/calcs.test.ts`, 8 random games): **0 of 130,837 nonzero calcs differ** from calcs on the prior set the builder chose, with the sim's state for what the player sees, except opposing HP and which attributes count as revealed, which come from the tracker; the test asserts 0. Its expected values reuse the builder's prior and the tracker's HP and reveal flags, repeat the builder's fallbacks, and go through the same `Calcs.compute`, so it checks how the inputs reach the calc. The choice of set is tested apart (`prior.test.ts`).
 - **The prior set isn't the true set** for 3,764 of 5,574 (opposing mon, decision) pairs (67.5%), counting spread and nature; its item, ability or moves differ for 2,916 (52.3%). At each mon's last decision of its game, 69 of 132 (52%).
 - **No consistent set on training teams:** two of the first three timed version 2 runs counted one mon each. The cause: Showdown announces an Air Balloon (`-item` with no `[from]`) before the line that hands it over by Trick, so the builder took a tricked balloon as the mon's own item. Items shown without `[from]` now count only at the next build, unless a hand-over came first. After the fix: 0 in 11,206 random games (scratch runs of 3,203 and 8,003 games, not kept), 0 in the final timed runs, and a scripted Trick case in `record.test.ts` that fails without the fix.
 
@@ -153,8 +155,8 @@ ms per decision per process, the median over runs of the median over workers:
 
 - Left to later, per the brief: the evidence features, the second leak test (player against spectator stream), D7's 1760 fallback, and T10's tracker fixes. Held-out teams will count `noPrior` mons (team-pool.md).
 - Fields the raw tracker gets wrong stay wrong (env-workers.md, Gotchas): a fainted Mega's ability, own PP during a locked move (the last recorded value), a hidden forme's types (its base species'). Opposing `stats` are 0: the prior's spread isn't turned into stats.
-- Transform, Illusion and Imposter are untested: no v1 training team has them. Mummy and Lingering Aroma are handled from Showdown's code at the pin but untested: no library set has them.
-- The timed runs predate review pass 1's fixes. Those change the builder only on `-activate` and `-ability` lines that replace an ability, which no v1 training team produces.
+- Mechanics outside v1's training teams (review pass 2's scratch runs, ~300 random games on teams built for them): nothing threw, but with Zoroark and Imposter on the viewer's side the tracker misattributes moves (env-workers.md, Gotchas). Bug Bite and Pluck are handled by reading Showdown's code, not tested.
+- The timed runs predate both review passes' fixes. Those change the builder only on lines that replace an ability or put another mon's berry on a mon, which no v1 training team produces.
 - The tensor scalings (divisors in env-workers.md, Tensors) are first guesses, not tuned.
 - The entry point's `games` list follows T14's brief; T14 had no branch to follow (For integration).
 
@@ -190,6 +192,7 @@ tasks/T16-observation/timed.sh zsh -c 'for i in 0 1 2; do for v in 1 2; do uv ru
 
 ## For integration
 
+- **For a decision (D7, team-pool.md):** a Mega combination's sets can differ in base ability, so team-pool.md's "what the protocol reveals is fixed within a combination" doesn't hold for them. Once a Mega's base ability is shown, D7's file-order rule can pick a lighter consistent combination than "the consistent combination with the most summed weight" (8 of 2,053 single reveals in library v0, review pass 2). The code follows file order. Selecting on each combination's consistent weight would follow the other wording; a Mega's base ability is rarely shown in singles, so either is fine.
 - **plan.md, Compute,** a bullet after the one on T09's skeleton ("The learner bounds the M4 Max. ..."):
   `- T16's record version 2 (the first cut of the observation, calcs on D7's prior) ran ~10.1k env decisions/s on 12 worker processes (median of 3 runs within 0.6%; 2026-11-28), with Python answering at random. Per decision per process: sim 0.28 ms, tracking 0.06, calcs 0.70, record 0.12, transfer 0.02, 1.19 ms in all, against 1.06 for version 1 with the same seeds and teams. That is ~5.3× T07's 33-token learner estimate.`
 - **decisions.md, D7, Revisit:** after "(the skeleton: not env-bound, ~5.8× T07's 33-token learner estimate; T09, 2026-11-26)", add "; record version 2, the first cut: ~5.3×, 1.19 ms per decision per process (T16, 2026-11-28)".

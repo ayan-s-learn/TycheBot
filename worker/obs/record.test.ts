@@ -225,3 +225,22 @@ test('a swapped ability is not taken as either mon\'s own, and the swap shows bo
 		});
 	}
 });
+
+test('a berry Flung at a mon is not taken as its own item', () => {
+	// `-heal|p2a: Gholdengo|...|[from] item: Sitrus Berry|[of] p1a: Slowbro`: the tracker puts the berry on Gholdengo,
+	// which never held it, and no library Gholdengo set holds a Sitrus Berry.
+	const slowbro = Teams.pack(Teams.import('Slowbro @ Sitrus Berry\nAbility: Regenerator\n- Fling\n- Slack Off')!);
+	const gholdengo = 'Gholdengo||ChoiceScarf|GoodasGold|MakeItRain,ShadowBall,Trick,Recover|Timid|,,,252,4,252||,0,,,,|||';
+	const env = new Env({
+		worker: 0, battles: 1, seed: 0, pool: [], turnCap: 300, record: 2, library: LIBRARY,
+		games: id => id === 0 ? { seed: seedOf('fling-berry'), teams: [slowbro, gholdengo] } : null,
+	});
+	step(env, () => 12);
+	step(env, i => env.decisions[i].side === 0 ? 0 : 9); // Fling; Recover
+	step(env, (_i, mask) => mask.indexOf(1), () => {
+		const viewer = env.slots[0].players[0].builder!;
+		assert.equal(viewer.client.p2.team[0].item, 'sitrusberry', 'the tracker put the berry on Gholdengo');
+		assert.ok(viewer.prior(0).prior.set, 'a consistent library set');
+		assert.equal(viewer.noPrior.size, 0);
+	});
+});

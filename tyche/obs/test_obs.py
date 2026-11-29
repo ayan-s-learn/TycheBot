@@ -134,5 +134,10 @@ def test_tensors_are_a_pure_function_of_the_record(played):
     for k in a:
         assert a[k].dtype == b[k].dtype and a[k].tobytes() == b[k].tobytes(), k
         assert a[k][::-1].tobytes() == c[k].tobytes(), k
+    # Nor does the rest of the batch, which holds the other player's records: each record alone gives its row.
+    for i in np.random.default_rng(0).choice(len(r), 100, replace=False):
+        alone = t(r[i : i + 1])
+        for k in a:
+            assert alone[k].tobytes() == a[k][i : i + 1].tobytes(), (k, i)
     with pytest.raises(FileNotFoundError):
         Tensorizer("0" * 16)
