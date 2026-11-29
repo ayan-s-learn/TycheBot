@@ -61,6 +61,15 @@
 
 ## Progress
 
+### 2026-11-28, session 1
+
+```text
+State: active
+Verified: nothing yet; branched from origin/main at 02a09d0.
+Pending: every acceptance check.
+Next: the game schedule in main.ts, then tyche/baselines/ and tyche/eval/, then the mask check.
+```
+
 ## Result
 
 ## Outputs
