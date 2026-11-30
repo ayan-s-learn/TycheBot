@@ -203,16 +203,17 @@ export class Builder {
 		}
 	}
 
-	/**
-	 * An opposing mon's ability was replaced (Skill Swap, Mummy, Entrainment, Trace): `before` is what it had, its
-	 * base ability if nothing had replaced it yet. Abilities it shows until it leaves the field aren't its own.
-	 */
+	/** `item` reached opposing mon `ident` from another mon, so the tracker showing it there isn't its own. */
 	private notOwn(ident: string, item: string) {
 		const p = IDENT.test(ident) && ident.startsWith(this.foe) ? this.client.getPokemon(ident as any) : null;
 		const k = p ? this.client[this.foe].team.indexOf(p) : -1;
 		if (k >= 0) this.shown[k].notOwn.add(toID(item));
 	}
 
+	/**
+	 * An opposing mon's ability was replaced (Skill Swap, Mummy, Entrainment, Trace): `before` is what it had, its
+	 * base ability if nothing had replaced it yet. Abilities it shows until it leaves the field aren't its own.
+	 */
 	private replaced(ident: string, before: string) {
 		if (!IDENT.test(ident) || !ident.startsWith(this.foe)) return;
 		const p = this.client.getPokemon(ident as any);

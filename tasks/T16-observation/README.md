@@ -56,6 +56,15 @@
 
 ## Progress
 
+### 2026-11-29, session 1: reviewed
+
+State: done
+Verified: `tsc -p tsconfig.json`, `node --test 'worker/**/*.test.ts'` (24) and `uv run pytest` (14) pass on the branch head.
+Fixes from review pass 2 (two Opus reviewers, one on leaks and one on the rest), each in Result: the leak test checks every fed request is the player's own and stops the paired comparison only at a differing stream line; the tensor purity test checks records one at a time; the Hidden Power variant changes the type; Flung and Bug Bitten berries are kept out of the prior. Docs: the Mega combination case is under For integration as a question for planning. A Sonnet pass on those fixes found only a misplaced comment, fixed.
+Pending: none.
+Next: a planning session integrates the PR (workflow.md, Stage 1).
+Reviewed: user, passes 1 and 2 (2026-11-28 and 29), fixes in 55635e0, 56643b3 and the commit of this entry
+
 ### 2026-11-28, session 1: review pass 1 fixed
 
 State: done
