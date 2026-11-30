@@ -2,7 +2,7 @@
 
 The baselines (random, max-damage), the eval runner that plays them and checkpoints against each other in duplicate pairs (plan.md, Evaluation), and Phase 1's sampled mask check (plan.md, Phase 1 exit: Action masks). Built by [T14](../../tasks/T14-eval-baselines/README.md) on record version 1 ([env-workers](env-workers.md)).
 
-## Status (2026-11-28)
+## Status (2026-11-29)
 
 - Works on record version 1, on v1's training teams: the four results T14 ran (T14, Result: Eval results), and the mask check passing on 10,000 requests from each of four sources.
 - Version 2 (v0-lite's record), not tried: `MaxDamage` should read it unchanged (Policies); the runner needs `Group` to pass `main` and `record` to T16's `Worker`, and `worker/obs/main.ts` already takes `games`. The mask check would need `MaskCheck.run` to use `env.recordWords` and `env.maskOffset`, and `worker/obs/main.ts` to take `maskCheck`, but its result already carries to version 2 (Mask check, Scope).
@@ -68,7 +68,7 @@ At each decision, before any action is applied, the worker serializes the battle
 - `ignored`: a masked-in action the sim accepts but carries out as something else.
 - `unavailable`: a masked-in action rejected as `[Unavailable choice]`, which comes with an updated request. Expected: a switch offered under `maybeTrapped`, when a hidden Magnet Pull traps the mon.
 
-Request kinds counted: `preview`, `move`, `switch` (forced), `trapped` (with the full move list: the sim marks every locked move trapped too, and those count as `locked`), `maybeTrapped`, `mega` (`canMegaEvo`), `zmove` (any `canZMove`), `locked` (the move list is shorter than the mon's moves: a locked move, Recharge or Struggle), and `queued` (a forced switch while the player's own switch is queued, which the env tracks in `Player.queued`).
+Request kinds counted: `preview`, `move`, `switch` (forced), `trapped` (with the full move list: the sim marks every hard-locked move trapped too, and those count as `locked`), `maybeTrapped`, `mega` (`canMegaEvo`), `zmove` (any `canZMove`), `locked` (the move list is shorter than the mon's moves: a locked move, Recharge or Struggle; so never for a mon with one move, as in `eject.jsonl`), and `queued` (a forced switch while the player's own switch is queued, which the env tracks in `Player.queued`).
 
 ```bash
 uv run python -m tyche.eval.maskcheck --out <file.json> [--requests 10000] [--workers 10] [--battles 4] [--seed 0] [--checkpoint tasks/T09-skeleton/runs/train-0/net.pt]
@@ -83,7 +83,7 @@ Sources, each played until at least `--requests` decisions have been checked:
 | `trap` | `tyche/eval/teams/trap.jsonl`: Magnet Pull's species, with and without it, and Steel types | uniform random | 300 |
 | `eject` | `tyche/eval/teams/eject.jsonl`: Intimidate users holding Eject Pack, one move each | uniform random | 30 (Gotchas) |
 
-The output has `pass` (no `maskedOut` in any source), `failures` summed, `kinds` (the two sampled sources summed, then each built pool), `rare` (kinds under 100 in the sampled sources), and per source the counts, the workers' own `[Invalid choice]` count (`invalidChoices`), games finished, and up to 20 failure examples with their requests. A rerun gives identical output. The command exits with status 1 if `pass` is false.
+The output has `pass` (no `maskedOut` in any source, the brief's bar: `invalid` and `ignored` show in `failures` but don't fail it), `failures` summed, `kinds` (the two sampled sources summed, then each built pool), `rare` (kinds under 100 in the sampled sources), and per source the counts, the workers' own `[Invalid choice]` count (`invalidChoices`), games finished, and up to 20 failure examples with their requests. A rerun gives identical output, apart from `args.out`. The command exits with status 1 if `pass` is false.
 
 Scope:
 - `maybeTrapped` and `queued` don't occur on v1's training teams (0 of 20,097 sampled requests): NatDex OU bans Arena Trap and Shadow Tag, v1 has no Magnet Pull species, and no Eject Pack. `trapped` came up 28 times. The built pools cover all three.

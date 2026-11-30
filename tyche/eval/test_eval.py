@@ -72,3 +72,13 @@ def test_max_damage_plays_real_records_and_reruns_play_the_same_games():
     assert out["pairList"] == again["pairList"]  # and the same outcomes: actions follow from the seed too
     assert sum(out["pairOutcomes"].values()) == 4
     assert out["win"] + out["loss"] + out["tie"] + out["cutoff"] == 8
+    # Credited to the right agent: max-damage won 986 of 1,000 against random (T14, Result).
+    assert out["win"] >= 6 and out["seats"]["p1"]["win"] + out["seats"]["p2"]["win"] == out["win"]
+
+
+def test_result_is_from_a_side():
+    def e(winner, truncated=0):
+        return {"winner": winner, "truncated": truncated}
+
+    assert [run.result(e(0), 0), run.result(e(1), 0), run.result(e(0), 1), run.result(e(1), 1)] == ["win", "loss", "loss", "win"]
+    assert (run.result(e(-1), 0), run.result(e(-1, 1), 1)) == ("tie", "cutoff")

@@ -4,8 +4,9 @@ import { loadPool, seedOf } from '../sim/battles.ts';
 import { PRNG, Teams } from '../sim/showdown.ts';
 import { randomLegal, step } from '../skeleton/drive.ts';
 import { Env } from '../skeleton/env.ts';
+import type { Request } from '../skeleton/mask.ts';
 import { OFFSET, RECORD_WORDS } from '../skeleton/record.ts';
-import { MaskCheck, probe, save } from './probe.ts';
+import { kindsOf, MaskCheck, probe, save } from './probe.ts';
 
 const POOL = loadPool(new URL('../../data/pool/v1/teams.jsonl', import.meta.url).pathname);
 const pack = (text: string) => Teams.pack(Teams.import(text));
@@ -36,6 +37,15 @@ test('on random games of v1 training teams, no failures; with every mask inverte
 	// Every action the sim carries out is now left out, and every one it doesn't is let in and fails or is unavailable.
 	assert.equal(x.failures.maskedOut, r.legal);
 	assert.equal(x.failures.invalid + x.failures.ignored + x.unavailable, r.probes - r.maskedIn);
+});
+
+test('kinds: a hard-locked move, which the sim also marks trapped, counts as locked only', () => {
+	const moves = ['outrage', 'earthquake', 'firefang', 'dragondance'];
+	const side = { pokemon: [{ ident: 'p1: A', active: true, condition: '100/100', moves }] };
+	const locked = { active: [{ moves: [{ id: 'outrage' }], trapped: true }], side } as Request;
+	assert.deepEqual(kindsOf(locked, null), ['move', 'locked']);
+	const trapped = { active: [{ moves: moves.map(id => ({ id })), trapped: true }], side } as Request;
+	assert.deepEqual(kindsOf(trapped, null), ['move', 'trapped']);
 });
 
 test('a mask that leaves out a legal action, or lets in an illegal one, is caught', () => {

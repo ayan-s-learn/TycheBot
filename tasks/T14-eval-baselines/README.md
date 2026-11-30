@@ -61,6 +61,20 @@
 
 ## Progress
 
+### 2026-11-29, review pass 2 fixes
+
+```text
+State: done
+Verified: review pass 2 (independent Opus agent, 2026-11-29) found no important bugs; it reran all four evals and
+  the mask check (identical), and ran T14's tests and an eval on a clean merge with origin/task/T16-observation.
+  Fixed since: a test that max-damage's wins are credited to it (fails if result attribution flips), a test that a
+  hard-locked move counts as locked and not trapped (fails on pass 1's old rule), the plan.md and eval.md dates,
+  and doc wording. Not changed: per-seat intervals (seats report counts and winRate, as before).
+  tsc passes, node --test 20 pass, uv run pytest 30 pass. No result file changed.
+Pending: a short independent pass on this commit, then your review and the Reviewed: line.
+```
+
+
 ### 2026-11-29, review pass 1 fixes
 
 ```text
@@ -117,7 +131,7 @@ No ties, no cutoffs, and 0 `[Invalid choice]` and 0 `[Unavailable choice]` in an
 - Random against random: 50.1%, and the interval includes 50%. Max-damage wins 98.6% against random, above the brief's ~85% stop line.
 - **Max-damage here reads the opponents' true sets** (record version 1's calcs), so it is stronger than the version 2 max-damage that v0-lite will face, which reads D7's prior.
 - T09's checkpoint was trained on v0's stub pool. On v1's teams it wins 95.6% against random, against T09's 98.2% on v0. It wins 24.2% against max-damage. That is context for v0-lite's bar (≥60% against max-damage): a 10-minute skeleton is far below it, against a max-damage that sees true sets.
-- In random against random (283 of 500 pairs split, against 250 for independent games) and the checkpoint against max-damage (200 against ~183), a pair's games are negatively correlated, so those intervals are likely wider than the true ones (eval.md, Eval runner). In the two lopsided runs against random, pair outcomes match independent games.
+- In random against random, 283 of 500 pairs split, against 250 for independent games (about 3 SD), so a pair's games are negatively correlated and that interval is likely wider than the true one (eval.md, Eval runner). The checkpoint against max-damage split 200 against ~183 (about 1.5 SD), and the two runs against random match independent games.
 
 ### Mask check
 
@@ -146,7 +160,7 @@ Passes: on 40,194 requests, each of the 18 actions probed (723,492 probes), no l
 
 ## Outputs
 
-From the root, after setup (AGENTS.md, Conventions), with `nvm use` in the same command. Each writes the file named, and prints it without `pairList`:
+From the root, after setup (AGENTS.md, Conventions), with `nvm use` in the same command. Each writes the file named, and prints it without `pairList` (the mask check without `sources`):
 
 ```bash
 uv run python -m tyche.eval.run --a random --b random --out tasks/T14-eval-baselines/results/random-random.json
@@ -171,6 +185,6 @@ Defaults: 500 pairs on 10 workers of 32 battles, seed 0, for the runner; 10,000 
 - **When T16's `env.ts` merges,** `games` returning undefined closes the slot instead of drawing from the pool. Then the comment above `games` in `worker/skeleton/main.ts` becomes "Past the list, games[id] is undefined, and the slot closes"; eval.md's Worker config says the same; and `extra` in `tyche/eval/run.py`, which plays the pool games, can go. Rerun `tyche/eval/test_eval.py` after the merge.
 - **docs/areas/env-workers.md, Actions,** after the sentence ending "is masked (Gotchas).": "After Revival Blessing, the forced switch allows only fainted mons (the request marks the active mon `reviving`)."
 - **AGENTS.md, Conventions, Re-pin Showdown monthly:** after "rerun the tests that exist", add "and the mask check (`uv run python -m tyche.eval.maskcheck --out <file>`, docs/areas/eval.md)", since a re-pin can change the requests the mask reads.
-- **plan.md, Phase 1 exit, Action masks:** append "The sampled check passed on 2026-11-28 on record version 1 (T14; eval.md, Mask check). Rerun it after any change to `mask.ts` or to `env.ts`'s queued-switch tracking."
+- **plan.md, Phase 1 exit, Action masks:** append "The sampled check passed on 2026-11-29 on record version 1 (T14; eval.md, Mask check). Rerun it after any change to `mask.ts` or to `env.ts`'s queued-switch tracking."
 - **For the v0-lite brief** (checklist): T09's checkpoint wins 24.2% against version 1's max-damage (Result: Eval results).
 - `Workers` (`tyche/transport/workers.py`, T16's) could take a config per worker, which would replace `Group` in `tyche/eval/group.py`.
