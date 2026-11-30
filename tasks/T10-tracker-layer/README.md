@@ -22,10 +22,10 @@
 - **Acceptance checks:**
   - The per-fix tests pass (AGENTS.md, Conventions: Tests).
   - No throws and no message type outside the allowlist on T04's 1,100 replays and on ≥1,000 random-player games between v1 teams.
-  - With the layer swapped in, the existing tests pass, T16's leak test and record tests among them (AGENTS.md, Conventions: Tests).
+  - With the layer swapped in, the existing tests pass, T16's leak test and record tests among them (AGENTS.md, Conventions: Tests). The swap also changes what version 1 records track, so T14's committed eval outputs may no longer rerun identical; Result says whether they do.
   - `tsc -p tsconfig.json` passes.
 - **May change:** `worker/tracker/`, `worker/obs/tracker.ts`, `docs/areas/observation-builder.md` (as above), `tasks/T10-tracker-layer/`.
-  - An expectation in `worker/obs/record.test.ts` or `calcs.test.ts` that encodes a raw-client error the layer fixes may be updated; say which in Result. T21 edits `worker/obs/prior.ts`, `builder.ts` and observation-builder.md's Prior section in parallel.
+  - An expectation in `worker/obs/record.test.ts` or `calcs.test.ts` that encodes a raw-client error the layer fixes may be updated; say which in Result. T22 edits `worker/obs/prior.ts`, `builder.ts` and observation-builder.md's Prior and Leak test sections in parallel.
 - **Limits:** up to two sessions, no paid services. No timing is needed: T08 measured tracking at 0.018 ms per decision.
 - **Stop and report if:**
   - a fix needs changing @pkmn/client's own code or forking it, which D7 says the layer avoids;

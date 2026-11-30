@@ -73,7 +73,7 @@ Training runs on Showdown's simulator through the first scale-up. A Rust engine 
   - A mon can't Mega and Z in one game because both need its item slot.
 - **Other heads:**
   - Team-preview lead, reusing the switch logits. In singles only the lead matters, except with Illusion, which copies the last party slot.
-  - A value head (win probability).
+  - A value head (win probability), output as the expected return under Training v0's reward, in [−1, 1] (T19's brief, 2026-11-29).
   - Aux heads per opposing mon: moves, item, ability, spread bucket. Plus the opponent's next action (Jaxcalibur).
 
 ## Training v0

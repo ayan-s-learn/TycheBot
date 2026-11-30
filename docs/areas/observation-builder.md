@@ -5,7 +5,7 @@ Component 2 of plan.md, as far as it is built: record version 2, the first cut o
 ## Status (2026-11-28)
 
 - **Record version 2** carries the field, items, abilities, volatiles, PP, Mega and Z availability, the last 16 events, and calcs on D7's prior instead of the opponents' true sets. It passes the hidden-content leak test (Leak test, below). At 12 workers it ran ~10.1k decisions/s, 1.19 ms per decision per process, against 1.06 ms for version 1 with the same seeds and teams (T16, Result: Cost).
-- Not in it yet: the evidence features, the second leak test (player against spectator stream), D7's 1760 fallback (a mon with no consistent library set gets no calcs), and T10's tracker fixes. Opposing `stats` are 0: the prior's spread isn't turned into stats.
+- Not in it yet: the evidence features; T22's second leak test (player against spectator stream) and D7's 1760 fallback (a mon with no consistent library set gets no calcs); T10's tracker fixes. Opposing `stats` are 0: the prior's spread isn't turned into stats.
 - An opposing Transform or Illusion doesn't stop a version 2 worker, as it does a version 1 worker (env-workers, Status): T16's review pass 2 ran ~300 random games on teams built for such mechanics (Illusion, Imposter, Transform, Trace, Mummy, Skill Swap, Entrainment, Fling and more) without an error (scratch runs, not kept). It does misattribute moves with Zoroark and Imposter on the viewer's side (Gotchas).
 
 ## Code

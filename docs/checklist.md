@@ -2,7 +2,7 @@
 
 What's in flight. Only planning sessions edit this file ([workflow.md](workflow.md)).
 
-Updated 2026-11-29 (T14 and T16 integrated).
+Updated 2026-11-29 (T14 and T16 integrated; strategic review taken).
 
 ## Milestone
 
@@ -10,11 +10,15 @@ Phase 1 exit ([plan.md](plan.md), Phases).
 
 ## Next replan
 
-When any of T10, T11, T15, T17, T18, T19 or T21 has a `Reviewed:` line or stops on a stop condition (workflow.md, Task session). Once T10 is in, brief T20. Once T10, T11, T17, T19 and T21 are in, brief the batch env (Later in Phase 1). Once it has merged with its calibration run, brief the v0-lite run (For the v0-lite brief).
+When T11 or T10 has a `Reviewed:` line, or any task stops on a stop condition (workflow.md, Task session). Other PRs with a `Reviewed:` line merge at that replan: the next step on the v0-lite path, the batch env, waits on T11 anyway, and T20 waits on T10. Once T11 is in, brief the batch env (Later in Phase 1). If T17, T19 and T21 aren't all in by then, replan again once they are, since its calibration run needs them. Once T10 is in, brief T20. Once the batch env has merged with its calibration run, brief the v0-lite run (For the v0-lite brief).
 
 ## Needs you
 
 - **T18's provider account:** when you want T18 to run, set up the account and payment for a rented box and give the session access from your Mac (T18, Limits).
+
+- **v0-lite's bar, proposed now** (strategic review, 2026-11-29). plan.md's default is ≥60% of 1,000 duplicate games against max-damage, and this checklist said to set the bar from the calibration run, which puts a decision between that run and v0-lite. Version 2's max-damage reads D7's prior, whose item, ability or moves are wrong for 52% of opposing mon-decisions (T16), so it is weaker than version 1's, and the 3-hour calibration run may clear 60% without showing whether PPO keeps improving over days. Recommendation: pre-register now that v0-lite passes if its final checkpoint wins ≥60% against version 2's max-damage on the training teams and beats its own checkpoint from 24 hours in, by a one-sided test on 500 duplicate pairs scored as pairs (α = 0.05). This changes plan.md's Phase 1 text.
+- **D10 during v0-lite.** If T11 measures the learner above ~3,400 decisions/s, version 2's env is within D10's ~3×, and D10 says to switch to asynchronous collection: more work in the batch env to save ~15% of wall time at the env's current ~5.3× (D10), and up to ~25% at 3×. Recommendation: v0-lite runs synchronous whatever T11 measures, and the switch comes after it. That edits D10.
+- **D7's allowlist in training.** D7 says the builder fails on any message type outside the allowlist; with T10's layer in every training worker, one unexpected type would end the run. Recommendation: in training, the game that hits one is dropped and counted and its worker restarted; tests and T20's harness fail on it. That makes D7's wording concrete.
 
 Answered 2026-11-27: T12's usage-matched selection is accepted (decisions.md, D4); Pokémon Champions content is out of scope, since the bot plays only `gen9nationaldex` as the pin defines it; the ~$5 rented benchmark is approved (T18).
 
@@ -28,14 +32,15 @@ Answered 2026-11-29: a Mega combination's weight is its whole weight, as the cod
 
 ## Ready
 
-Five can start now, each in its own session (`/do-task T21` and so on); T18 waits for the provider account (Needs you). Their May change paths are disjoint, except that T10 and T21 both edit `docs/areas/observation-builder.md`: T10 adds a Tracker layer section, T21 edits Prior, and both may touch Status. T11 and T19 take timed runs on your Mac, under the timing lock, so start them early.
+Six can start now, each in its own session (`/do-task T11` and so on); T18 waits for the provider account (Needs you). Their May change paths are disjoint, except that T10 and T22 both edit `docs/areas/observation-builder.md`: T10 adds a Tracker layer section, T22 edits Prior and Leak test, and both may touch Status. If you run fewer at once, take them in this order: the first four are on the v0-lite path, and T11 and T19 take timed runs on your Mac under the timing lock.
 
-- T11: PPO learner, toy checks, and the learner's rate on MPS measured, replacing T07's estimate. [Brief](../tasks/T11-learner/README.md). Up to three sessions, the longest of these.
+- T11: PPO learner, toy checks, and the learner's rate on MPS measured, replacing T07's estimate. [Brief](../tasks/T11-learner/README.md). Up to three sessions, the longest; the batch env's brief waits on it.
 - T19: the 5M net, on T16's tensors. [Brief](../tasks/T19-net-v0/README.md). Policy, value and lead heads; the aux heads wait for a labels design.
-- T10: tracker fix layer, swapped in through `newClient` in `worker/obs/tracker.ts`. [Brief](../tasks/T10-tracker-layer/README.md). Small, so it merges early; ground truth is T20 (Later in Phase 1).
 - T17: D4's set resampling, wired into `drawGame` behind an option. [Brief](../tasks/T17-set-resampling/README.md). Small. A v0-lite prerequisite: without it Team Preview identifies each of the 40 training teams, and the net can memorize their sets instead of reading the prior.
-- T21: max-damage and the eval runner on record version 2, held-out teams, and D7's 1760 fallback. [Brief](../tasks/T21-eval-v2/README.md). Moved out of the batch env's and v0-lite's briefs, since T14 and T16 are in.
-- T18: rented env and learner benchmark, ≤$5. [Brief](../tasks/T18-rented-env-bench/README.md). It needs you to set up the provider account and payment, and runs from your Mac.
+- T21: max-damage and the eval runner on record version 2, and held-out teams. [Brief](../tasks/T21-eval-v2/README.md). One session; the calibration run evaluates against its max-damage.
+- T10: tracker fix layer, swapped in through `newClient` in `worker/obs/tracker.ts`. [Brief](../tasks/T10-tracker-layer/README.md). Small. v0-lite takes it if it has merged before the calibration run starts; T20 waits on it.
+- T22: D7's 1760 fallback and the second leak test (Phase 1 exit). [Brief](../tasks/T22-fallback-leak2/README.md). Off the v0-lite path: it can land while v0-lite trains.
+- T18: rented env and learner benchmark, ≤$5. [Brief](../tasks/T18-rented-env-bench/README.md). It needs you to set up the provider account and payment, and runs from your Mac. Nothing before Phase 2 waits on it.
 
 ## Later in Phase 1
 
@@ -47,16 +52,18 @@ Briefed once their inputs exist (plan.md, Phase 1):
   - No throws and no message type outside the layer's allowlist on those games and on T04's 1,100 replays, with the final layer. The harness reruns from Outputs on a clean checkout with identical counts, and `tsc -p tsconfig.json` passes.
   - A scripted-scenario suite passing as tests: Wish, Healing Wish and Lunar Dance; Future Sight into a faint; two-turn moves; Transform and Imposter on both sides; Illusion breaking, fainting in disguise, and the player's own; Mega Evolution and Z-Moves; Regenerator; Gastro Acid; Yawn; type changes; `-*` formes.
   - Illusion re-attribution at `|replace|` in T10's layer, and the harness commands and remaining mismatch classes in observation-builder.md.
-- **The Python batch env,** joining T09's transport and T16's tensors to T11's learner interface, with T17's resampling on for training. It logs training's `[Invalid choice]` rate and decisions per game, since self-play game lengths are unmeasured and set games/day. The 1M-request fuzz is at Phase 2's online gate.
-  - The parts arrive joined: T10 swaps its layer in, T17 wires resampling into `drawGame`, and T21 moves max-damage and the runner to version 2 (moved out of this brief, 2026-11-29). So the calibration run trains and evaluates as v0-lite will.
-  - It ends with v0-lite's calibration run (moved from T16, your call, 2026-11-28): T19's net on T11's learner through record version 2, on v1's training teams, for a fixed number of training decisions (about 3 hours' worth on the M4 Max, so load from other sessions doesn't move the point), under the timing lock. It reports the curve and 1,000 duplicate games each against random, with ≥75% as a floor, and against version 2's max-damage (T21).
-- **The v0-lite run** (plan.md, Phase 1), last. It needs T10, T11, T17, T19, T21, and the batch env with its calibration run. T16's leak test must pass on that observation, and T14's mask check must still hold: it carries across record versions, and reruns after any change to `mask.ts` or `env.ts`'s queued-switch tracking (eval.md, Mask check).
+- **The Python batch env,** briefed once T11 is in, against its env protocol. It joins T09's transport and T16's tensors to T11's learner, with T17's resampling on for training. It logs training's `[Invalid choice]` rate and decisions per game, since self-play game lengths are unmeasured and set games/day. The 1M-request fuzz is at Phase 2's online gate.
+  - The parts arrive joined: T10 swaps its layer in, T17 wires resampling into `drawGame`, and T21 moves max-damage and the runner to version 2. So the calibration run trains and evaluates as v0-lite will.
+  - It also owns what a multi-day run needs (strategic review, 2026-11-29): a worker that throws is restarted and its game dropped and counted, rather than ending the run; a policy that evaluates T19's checkpoints on version 2 through T21's runner; and resuming the run from T11's saved learner state.
+  - Before the calibration run, it sets D10's KL and entropy coefficients by a short sweep on NatDex with a small configuration of T19's net. T11's toy-tuned ones are provisional.
+  - It ends with v0-lite's calibration run (moved from T16, your call, 2026-11-28), which waits for T17, T19 and T21 to merge but not T10: T19's net on T11's learner through record version 2, on v1's training teams, for a fixed number of training decisions (about 3 hours' worth on the M4 Max, so load from other sessions doesn't move the point), under the timing lock. It reports the curve and 1,000 duplicate games each against random, with ≥75% as a floor, and against version 2's max-damage (T21).
+- **The v0-lite run** (plan.md, Phase 1), last. It needs T11, T17, T19, T21, and the batch env with its calibration run. It takes T10's layer if T10 has merged before the calibration run starts (plan.md: the tracker layer as it stands), and T22 can land while it trains. T16's leak test must pass on that observation, and T14's mask check must still hold: it carries across record versions, and reruns after any change to `mask.ts` or `env.ts`'s queued-switch tracking (eval.md, Mask check).
 - **For the v0-lite brief** (raised by the strategic review of PR #12, 2026-11-27):
-  - Set the bar from the batch env's calibration run and T14's skeleton-against-max-damage result, not only plan.md's default of 60%: T09's 10-minute checkpoint won 24.2% against version 1's max-damage, which reads true sets (T14). Also require the win rate against max-damage to rise over checkpoints, and report it on the held-out teams, with T21's runner option and 1760 fallback.
-  - Whether eval games resample sets: T17 plays a `games` schedule as given.
-  - Pre-register diagnostics before the run: value explained variance, entropy, KL and clip fraction, self-play turns per game, the cap-hit rate, and win rates against random and earlier snapshots. Pre-register one fallback rerun (for example, faint-differential reward shaping, or weaker regularization), so that a miss is read before Phase 1 goes back to planning.
-  - Set D10's KL and entropy coefficients by a short sweep on NatDex with a small configuration of T19's net. T11's toy-tuned ones are provisional.
-- The full observation: the evidence features, the second leak test (player against spectator stream), and D7's option of expected damage over the top few consistent combinations. After T20.
+  - The bar: Needs you (v0-lite's bar, proposed now). Report the win rate against max-damage over checkpoints, and on the held-out teams with T21's runner option and T22's fallback. For context, T09's 10-minute checkpoint won 24.2% against version 1's max-damage, which reads true sets (T14).
+  - Eval games play the pool's teams as given, not resampled: resampling is a training device, and the bar is about real teams (planning session, 2026-11-29).
+  - Pre-register diagnostics before the run: value explained variance, entropy, KL and clip fraction, self-play turns per game, the cap-hit rate, and win rates against random and earlier snapshots. Pre-register a 24-hour early read with a stop rule (for example, no rise against max-damage over the first day's checkpoints, or diagnostics out of range), so a broken run costs a day rather than five. Pre-register one fallback rerun (for example, faint-differential reward shaping, or weaker regularization), so that a miss is read before Phase 1 goes back to planning.
+  - Set the run's length in training decisions, not days. Say whether it holds the timing lock (holding it blocks every other timed run for its length), keep the Mac awake, and say which sessions may run beside it: T20's 10k-game harness is CPU-heavy.
+- The full observation: the evidence features, and D7's option of expected damage over the top few consistent combinations. After T20. The second leak test moved to T22 (2026-11-29).
 - The aux heads and their training labels: what labels the env emits, and how that channel stays out of the observation.
 - The SPRT for the eval runner (plan.md, Evaluation: Tests), before Phase 2's comparisons. It reads T14's per-pair outcomes.
 - Merging T20's copy of `worker/sim/`'s game driver back into it.
