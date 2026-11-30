@@ -96,6 +96,31 @@ test('request slots: no second slot for the same move, and PP counted on the one
 	for (const s of sim.moveSlots) assert.equal(used(layer.moveSlots, s.id), s.maxpp - s.pp, s.id);
 });
 
+test('Pressure\'s extra PP', () => {
+	const r = new Run(`
+		Scizor @ Leftovers
+		Ability: Technician
+		EVs: 252 Spe
+		- U-turn
+		- Swords Dance
+
+		Blissey @ Leftovers
+		Ability: Serene Grace
+		- Soft-Boiled`, `
+		Corviknight @ Leftovers
+		Ability: Pressure
+		- Roost
+		- Body Press`);
+	r.step(['move 1', 'move 1'], ['switch 2', null]);
+	const slot = r.sim(0, 'Scizor').moveSlots.find(s => s.id === 'uturn')!;
+	assert.equal(slot.maxpp - slot.pp, 2);
+	for (const view of [0, 1] as const) {
+		const [raw, layer] = r.both(0, 'Scizor', view);
+		assert.notEqual(raw.moveSlots.find(s => s.id === 'uturn')!.ppUsed, 2, `view ${view}`);
+		assert.equal(layer.moveSlots.find(s => s.id === 'uturn')!.ppUsed, 2, `view ${view}`);
+	}
+});
+
 test('request ids: Return\'s power and Hidden Power\'s type are not moves of their own', () => {
 	const r = new Run(`
 		Porygon2 @ Eviolite
@@ -189,8 +214,14 @@ test('Mega-used survives a fainted Mega\'s revert', () => {
 });
 
 
-test('a heal without [from] keeps the toxic counter', () => {
-	const r = new Run(blissey, `
+test('a heal without [from] keeps the toxic counter, and Rest clears it', () => {
+	const r = new Run(`
+		Blissey @ Leftovers
+		Ability: Serene Grace
+		EVs: 252 HP / 252 Def
+		- Soft-Boiled
+		- Rest
+		- Splash`, `
 		Skarmory @ Leftovers
 		Ability: Sturdy
 		- Toxic
@@ -204,6 +235,9 @@ test('a heal without [from] keeps the toxic counter', () => {
 		assert.notEqual(raw.statusState.toxicTurns, stage, `view ${view}`);
 		assert.equal(layer.statusState.toxicTurns, stage, `view ${view}`);
 	}
+	r.step(['move 2', 'move 2']);
+	assert.equal(r.sim(0, 'Blissey').status, 'slp');
+	for (const view of [0, 1] as const) assert.equal(r.both(0, 'Blissey', view)[1].statusState.toxicTurns, 0, `view ${view}`);
 });
 
 test('Leech Seed\'s silent heal keeps the sleep counter', () => {

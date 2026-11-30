@@ -1,6 +1,6 @@
 // The tracking core of the observation builder (D7): @pkmn/client 0.7.4 with the fixes T08 and its edge-case
 // passes found, as subclasses through the client's own constructor hooks. No file of the package is changed.
-import { Battle, Pokemon, Side } from '@pkmn/client';
+import { Battle, Pokemon, type PPState, Side } from '@pkmn/client';
 import type { Generations, ID } from '@pkmn/data';
 
 type SideID = 'p1' | 'p2';
@@ -12,9 +12,9 @@ type MoveSlot = Pokemon['moveSlots'][number];
  */
 export const IGNORED: ReadonlySet<string> = new Set([
 	'-crit', '-supereffective', '-resisted', '-miss', '-hitcount', '-notarget', '-ohko', '-zbroken', '-fieldactivate',
-	'-message', '-nothing', '-center', '-combine', '-waiting', 'win', 'tie', '', 't:', ':', 'init', 'title', 'j', 'J', 'join', 'l', 'L',
-	'leave', 'n', 'N', 'name', 'c', 'c:', 'chat', 'raw', 'html', 'uhtml', 'uhtmlchange', 'badge', 'seed', 'debug',
-	'warning', 'sentchoice', 'bigerror', 'error',
+	'-message', '-nothing', '-center', '-combine', '-waiting', 'win', 'tie', '', 't:', ':', 'init', 'title', 'j', 'J',
+	'join', 'l', 'L', 'leave', 'n', 'N', 'name', 'c', 'c:', 'chat', 'raw', 'html', 'uhtml', 'uhtmlchange', 'badge',
+	'seed', 'debug', 'warning', 'sentchoice', 'bigerror', 'error',
 ]);
 /** Types the client ignores and the layer reads. */
 const TAKEN = new Set(['-zpower', '-prepare', '-anim', '-hint']);
@@ -30,6 +30,16 @@ class TrackedPokemon extends Pokemon {
 		return (added && !types.includes(added) ? [...types, added] : types) as typeof types;
 	}
 }
+// The client compares the foe's ability id with 'Pressure', so Pressure's extra PP is never counted. The method is
+// private in the client's types, hence defined rather than overridden.
+Object.defineProperty(TrackedPokemon.prototype, 'getPressurePP', {
+	value(pp: PPState, foes: Pokemon[]): PPState {
+		for (const foe of foes) {
+			if (foe.effectiveAbility() === 'pressure') pp = typeof pp === 'number' ? pp + 1 : [pp[0] + 1, pp[1] + 1];
+		}
+		return pp;
+	},
+});
 
 interface Snap { moves: string[], item: string, ability: string }
 
@@ -42,7 +52,8 @@ export class Tracker extends Battle {
 	private readonly entered = new Map<Pokemon, Snap>();
 
 	constructor(gens: Generations, player: ID | null = null) {
-		super(gens, player, undefined, undefined, (b, n, s) => new Side(b, n, s, (side, d, p) => new TrackedPokemon(side, d, p)));
+		super(gens, player, undefined, undefined,
+			(b, n, s) => new Side(b, n, s, (side, d, p) => new TrackedPokemon(side, d, p)));
 		this.player = player as SideID | null;
 	}
 
@@ -74,6 +85,8 @@ export class Tracker extends Battle {
 			m.id = baseMove(m.id) as ID;
 			m.name = this.gen.moves.get(m.id)?.name ?? m.name;
 			m.virtual ??= false;
+			// Pressure on a move's last PP: the sim stops at 0.
+			if ('maxpp' in m && typeof m.ppUsed === 'number' && m.ppUsed > m.maxpp) m.ppUsed = m.maxpp;
 			const key = `${m.id}|${m.virtual}`;
 			if (seen.has(key)) continue;
 			seen.add(key);
@@ -158,8 +171,12 @@ export class Tracker extends Battle {
 		}
 		case '-status': {
 			// The client drops Yawn on any status; the sim keeps it until it ends (and then fails to put the mon to sleep).
+			// Rest replaces toxic, and the toxic counter goes with it (the client relied on Rest's heal to clear it).
 			const p = this.getPokemon(parts[2] as any), yawn = p?.volatiles.yawn;
-			if (p && yawn) after = () => { p.volatiles.yawn = yawn; };
+			if (p) after = () => {
+				if (yawn) p.volatiles.yawn = yawn;
+				if (parts[3] !== 'tox') p.statusState.toxicTurns = 0;
+			};
 			break;
 		}
 		case '-endability': {
@@ -214,7 +231,7 @@ export class Tracker extends Battle {
 
 	/** A pending slot effect, kept with the side conditions, as the client keeps Future Sight. */
 	private addPending(side: Side, id: string, name: string, turns: number) {
-		if (side.sideConditions[id]) return;
+		if (id in side.sideConditions) return;
 		side.addSideCondition({ id: id as ID, name }, false);
 		side.sideConditions[id].minDuration = turns;
 	}

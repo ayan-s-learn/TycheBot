@@ -1,0 +1,71 @@
+{
+ "replays": {
+  "games": 1100,
+  "gamesWithThrow": 0,
+  "throws": {},
+  "ignored": {
+   "": 65443,
+   "t:": 38938,
+   "-supereffective": 7068,
+   "-resisted": 5196,
+   "j": 2804,
+   "raw": 1783,
+   "-crit": 1467,
+   "l": 1142,
+   "win": 1100,
+   "-miss": 693,
+   "-hitcount": 687,
+   "-message": 494,
+   "n": 176,
+   "-fieldactivate": 35,
+   "badge": 8,
+   "uhtml": 8,
+   "-zbroken": 5
+  },
+  "takenByLayer": {
+   "-zpower": 359,
+   "-prepare": 357,
+   "-anim": 150,
+   "-hint": 113
+  },
+  "handledByClient": 55
+ },
+ "randomGames": {
+  "decisions": 141700,
+  "mismatches": {
+   "raw": {
+    "own.moves": 363592,
+    "own.pp": 24963,
+    "opp.moves": 5521,
+    "opp.twoturnmove": 152,
+    "own.twoturnmove": 146,
+    "opp.statusTurns": 822,
+    "own.statusTurns": 760
+   },
+   "layer": {
+    "own.pp": 7
+   }
+  },
+  "games": 2000,
+  "gamesWithThrow": 0,
+  "throws": {},
+  "ignored": {
+   "": 281592,
+   "t:": 155854,
+   "-resisted": 24342,
+   "-supereffective": 15184,
+   "-crit": 4166,
+   "-miss": 2838,
+   "win": 2000,
+   "-hitcount": 1412,
+   "-zbroken": 12
+  },
+  "takenByLayer": {
+   "-zpower": 1606,
+   "-prepare": 1384,
+   "-anim": 296,
+   "-hint": 242
+  },
+  "handledByClient": 44
+ }
+}
