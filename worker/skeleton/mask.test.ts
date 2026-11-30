@@ -51,6 +51,11 @@ test('forced switch: not fainted, active, or the mon already queued to switch in
 	assert.deepEqual(legal(r, 'D'), [14, 17]);
 });
 
+test('after Revival Blessing, only the fainted mons', () => {
+	const r: Request = { forceSwitch: [true], side: { pokemon: [{ ...bench[0], reviving: true }, ...bench.slice(1)] } };
+	assert.deepEqual(legal(r), [13, 16]);
+});
+
 /**
  * What the sim does with `choice` for `side`, tried on a copy of the battle: null if it rejects it, else
  * the action it queues. A locked move accepts `mega` and `zmove` and ignores them, so the effect counts.

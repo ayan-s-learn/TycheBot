@@ -1,0 +1,186 @@
+{
+ "args": {
+  "out": "tasks/T14-eval-baselines/results/maskcheck.json",
+  "requests": 10000,
+  "workers": 10,
+  "battles": 4,
+  "seed": 0,
+  "checkpoint": "tasks/T09-skeleton/runs/train-0/net.pt"
+ },
+ "pass": true,
+ "failures": {
+  "maskedOut": 0,
+  "invalid": 0,
+  "ignored": 0
+ },
+ "kinds": {
+  "preview": {
+   "sampled": 542,
+   "trap": 166,
+   "eject": 320
+  },
+  "move": {
+   "sampled": 17134,
+   "trap": 8873,
+   "eject": 7796
+  },
+  "switch": {
+   "sampled": 2421,
+   "trap": 998,
+   "eject": 1944
+  },
+  "trapped": {
+   "sampled": 28,
+   "trap": 572,
+   "eject": 0
+  },
+  "maybeTrapped": {
+   "sampled": 0,
+   "trap": 3203,
+   "eject": 0
+  },
+  "mega": {
+   "sampled": 648,
+   "trap": 0,
+   "eject": 0
+  },
+  "zmove": {
+   "sampled": 809,
+   "trap": 0,
+   "eject": 0
+  },
+  "locked": {
+   "sampled": 108,
+   "trap": 0,
+   "eject": 0
+  },
+  "queued": {
+   "sampled": 0,
+   "trap": 0,
+   "eject": 159
+  }
+ },
+ "rare": [
+  "trapped",
+  "maybeTrapped",
+  "queued"
+ ],
+ "sources": {
+  "random": {
+   "pool": "data/pool/v1/teams.jsonl",
+   "policy": "random",
+   "turnCap": 300,
+   "requests": 10052,
+   "probes": 180936,
+   "maskedIn": 72298,
+   "legal": 72298,
+   "unavailable": 0,
+   "kinds": {
+    "preview": 198,
+    "move": 8934,
+    "switch": 920,
+    "trapped": 10,
+    "maybeTrapped": 0,
+    "mega": 369,
+    "zmove": 506,
+    "locked": 34,
+    "queued": 0
+   },
+   "failures": {
+    "maskedOut": 0,
+    "invalid": 0,
+    "ignored": 0
+   },
+   "invalidChoices": 0,
+   "games": 59,
+   "examples": []
+  },
+  "skeleton": {
+   "pool": "data/pool/v1/teams.jsonl",
+   "policy": "skeleton:tasks/T09-skeleton/runs/train-0/net.pt",
+   "turnCap": 300,
+   "requests": 10045,
+   "probes": 180810,
+   "maskedIn": 64670,
+   "legal": 64670,
+   "unavailable": 0,
+   "kinds": {
+    "preview": 344,
+    "move": 8200,
+    "switch": 1501,
+    "trapped": 18,
+    "maybeTrapped": 0,
+    "mega": 279,
+    "zmove": 303,
+    "locked": 74,
+    "queued": 0
+   },
+   "failures": {
+    "maskedOut": 0,
+    "invalid": 0,
+    "ignored": 0
+   },
+   "invalidChoices": 0,
+   "games": 132,
+   "examples": []
+  },
+  "trap": {
+   "pool": "tyche/eval/teams/trap.jsonl",
+   "policy": "random",
+   "turnCap": 300,
+   "requests": 10037,
+   "probes": 180666,
+   "maskedIn": 72515,
+   "legal": 68065,
+   "unavailable": 4450,
+   "kinds": {
+    "preview": 166,
+    "move": 8873,
+    "switch": 998,
+    "trapped": 572,
+    "maybeTrapped": 3203,
+    "mega": 0,
+    "zmove": 0,
+    "locked": 0,
+    "queued": 0
+   },
+   "failures": {
+    "maskedOut": 0,
+    "invalid": 0,
+    "ignored": 0
+   },
+   "invalidChoices": 0,
+   "games": 43,
+   "examples": []
+  },
+  "eject": {
+   "pool": "tyche/eval/teams/eject.jsonl",
+   "policy": "random",
+   "turnCap": 30,
+   "requests": 10060,
+   "probes": 181080,
+   "maskedIn": 57226,
+   "legal": 57226,
+   "unavailable": 0,
+   "kinds": {
+    "preview": 320,
+    "move": 7796,
+    "switch": 1944,
+    "trapped": 0,
+    "maybeTrapped": 0,
+    "mega": 0,
+    "zmove": 0,
+    "locked": 0,
+    "queued": 159
+   },
+   "failures": {
+    "maskedOut": 0,
+    "invalid": 0,
+    "ignored": 0
+   },
+   "invalidChoices": 0,
+   "games": 120,
+   "examples": []
+  }
+ }
+}
