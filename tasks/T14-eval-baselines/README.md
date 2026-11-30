@@ -61,6 +61,15 @@
 
 ## Progress
 
+### 2026-11-29, reviewed
+
+```text
+State: done
+Verified: as in the entry below; the short independent pass on a602a30 found nothing.
+Pending: none. A planning session merges.
+Reviewed: user, passes 1 and 2 (2026-11-28, 2026-11-29), fixes in 551d595, e80119f, a602a30
+```
+
 ### 2026-11-29, review pass 2 fixes
 
 ```text
@@ -71,7 +80,7 @@ Verified: review pass 2 (independent Opus agent, 2026-11-29) found no important 
   hard-locked move counts as locked and not trapped (fails on pass 1's old rule), the plan.md and eval.md dates,
   and doc wording. Not changed: per-seat intervals (seats report counts and winRate, as before).
   tsc passes, node --test 20 pass, uv run pytest 30 pass. No result file changed.
-Pending: a short independent pass on this commit, then your review and the Reviewed: line.
+Pending: a short independent pass on this commit, then the user's review and the Reviewed: line.
 ```
 
 
