@@ -36,6 +36,13 @@
 
 ## Progress
 
+### 2026-11-29, session 1
+
+State: active
+Verified: nothing yet
+Pending: all acceptance checks
+Next: build `worker/tracker/` from `tasks/T08-tracker/edge-red/layer.ts` and the remaining T08 fixes, with per-fix tests
+
 ## Result
 
 ## Outputs
