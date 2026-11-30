@@ -15,11 +15,12 @@ When any of T10, T11, T15, T17, T18, T19 or T21 has a `Reviewed:` line or stops 
 ## Needs you
 
 - **T18's provider account:** when you want T18 to run, set up the account and payment for a rented box and give the session access from your Mac (T18, Limits).
-- **D7's prior on a Mega combination** (T16): the sets of a Mega combination can differ in base ability, since the weights ignore it. Once a Mega's base ability is shown, some of a combination's sets are inconsistent, and D7 doesn't say whether "the consistent combination with the most summed weight" counts its whole weight (what the code does) or only its consistent sets'. The two pick differently in 8 of 2,053 single reveals in library v0, and singles rarely shows a Mega's base ability. Recommendation: keep the code, and add to D7 "A combination's weight is its whole weight, even when a revealed base ability rules out some of a Mega combination's sets." With the answer, team-pool.md's "fixed within a combination" line gets the Mega exception too.
 
 Answered 2026-11-27: T12's usage-matched selection is accepted (decisions.md, D4); Pokémon Champions content is out of scope, since the bot plays only `gen9nationaldex` as the pin defines it; the ~$5 rented benchmark is approved (T18).
 
 Answered 2026-11-28: the held-out filter is code in PR #12 (`loadPool`); the calibration run moves from T16 to the batch env; T10 is split into the layer (T10) and ground truth (T20); the prior-confidence feature and v0-lite's scope (resampling in, aux heads deferred) are approved.
+
+Answered 2026-11-29: a Mega combination's weight is its whole weight, as the code does (decisions.md, D7).
 
 ## Active
 

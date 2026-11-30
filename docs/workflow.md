@@ -62,8 +62,9 @@ Two stages: integrate what finished, then plan ahead. PRs arrive already reviewe
 ### Stage 2: plan
 
 6. **Replan.** Decide whether the results change the route to the milestone, and update the checklist. Write briefs only for tasks in the current milestone whose inputs exist and whose decisions are decided (AGENTS.md, Rules). Leave later work in plan.md. Follow-up work gets a new ID. A replaced task is marked superseded, with a link to its successor. When work merges, moves, is cut or is deferred, grep docs/, AGENTS.md and open briefs for its task or spike ID and its name, and fix every hit, including figures quoted from it and the phase tags in plan.md's Components. Closed tasks' READMEs stay as records.
-7. **Ask the user.** List pending decisions under Needs you, each with a recommendation, and ask about them together. Record the answers in decisions.md or in the brief they affect.
-8. **Close.** Set the next replan trigger, then commit and push the checklist and briefs. Say which Ready tasks can run in parallel because they share no files.
+7. **Strategic review.** An independent agent pass (Opus at high effort, unless the user picks otherwise) on whether the integration and the replan are the best and most efficient route to the milestone and the goal (plan.md, Goal). Brief it on what changed and why, not on where you suspect gaps. Tell it to hold its own reasoning above the planning session's and the docs' framing, and not to trust earlier checks. Apply the findings you agree with, say why for any you don't, and put those that need a decision under Needs you.
+8. **Ask the user.** List pending decisions under Needs you, each with a recommendation, and ask about them together. Record the answers in decisions.md or in the brief they affect.
+9. **Close.** Set the next replan trigger, then commit and push the checklist and briefs. Say which Ready tasks can run in parallel because they share no files.
 
 ## Task session
 
