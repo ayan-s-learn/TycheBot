@@ -15,7 +15,7 @@
 - **Deliverables,** in `worker/tracker/`:
   - The layer: a subclass of the client's `Battle`, as `layer.ts` is, swapped in by `newClient` in `worker/obs/tracker.ts`. The swap moved here from the batch env's joining work on 2026-11-29, since T16 has merged.
     - It carries every fix in T08's list for @pkmn/client and the edge-case passes, apart from Illusion re-attribution (T20). That includes the Regenerator estimate for species with only one possible ability. Keep `layer.ts`'s partial Illusion handling as it is, untested here; T20 completes and tests it.
-    - It keeps an allowlist of the message types the client may ignore. Any other type is an error.
+    - It keeps an allowlist of the message types the client may ignore. Any other type throws, naming it; in training the batch env drops and counts that game and restarts the worker (D7).
     - It tracks the sleep and toxic counters, which the client doesn't (plan.md, Phase 1 exit: Ground truth).
   - A test per fix: a fixed-seed game, scripted where random play won't produce the case, in which the raw client's field differs from the sim's state at a chosen decision and the layer's matches it.
   - In `docs/areas/observation-builder.md` (T16's notes, split out of env-workers.md on 2026-11-29): a Tracker layer section with what the layer fixes, what it leaves to T20, and gotchas, and the Status and Gotchas lines the layer makes stale. Propose the AGENTS.md Areas rows' updates, and env-workers.md's Status line on tracking, under For integration.
