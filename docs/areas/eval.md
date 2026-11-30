@@ -95,7 +95,7 @@ Scope:
 
 `worker/skeleton/main.ts` takes two more config keys, both off by default:
 
-- `games`: a list of `{seed, teams}` (packed teams, p1's first). Game i plays `games[i]`. On main's `Env`, games past the list are drawn from `pool`; the runner answers them with random actions and ignores them. The hello reports the list's length, not the list.
+- `games`: a list of `{seed, teams}` (packed teams, p1's first). Game i plays `games[i]`, and the slot closes past the list, so the worker plays no more once its list is done. The hello reports the list's length, not the list.
 - `maskCheck`: probe every decision as above, and add `maskCheck` (`MaskCheck.report()`) to the stats frame.
 
 ## Gotchas

@@ -16,7 +16,7 @@ import sys
 
 import numpy as np
 
-from tyche.baselines.policies import Random, load
+from tyche.baselines.policies import load
 from tyche.eval.group import Group, int_seed, load_pool, seed_of
 from tyche.skeleton.eval import wilson
 from tyche.transport.workers import ROOT
@@ -68,23 +68,18 @@ def play(a_spec, b_spec, *, pairs=500, workers=10, battles=32, seed=0, pool=POOL
     with Group(configs, node) as ws:
         a = load(a_spec, ws.hello, int_seed("agent", seed, "a"))
         b = load(b_spec, ws.hello, int_seed("agent", seed, "b"))
-        # On main's Env a worker draws pool games once its schedule is done (main.ts); they get random actions.
-        extra = Random(int_seed("agent", seed, "extra"))
         hello = ws.hello
         while True:
             batches = ws.gather()
             for bt in batches:
                 for e in bt.ended:
-                    if e["game"] < 2 * len(shares[bt.worker]):
-                        ended[(bt.worker, int(e["game"]))] = e
+                    ended[(bt.worker, int(e["game"]))] = e
             if len(ended) == n_games:
                 break
             records = np.concatenate([bt.records for bt in batches])
-            worker = np.concatenate([np.full(len(bt.records), bt.worker) for bt in batches])
-            scheduled = records["game"] < 2 * np.array([len(s) for s in shares])[worker]
-            is_a = scheduled & (records["side"] == a_side(records["game"]))
+            is_a = records["side"] == a_side(records["game"])
             actions = np.zeros(len(records), np.int64)
-            for policy, rows in ((a, is_a), (b, scheduled & ~is_a), (extra, ~scheduled)):
+            for policy, rows in ((a, is_a), (b, ~is_a)):
                 if rows.any():
                     actions[rows] = policy.act(records[rows])
             at = 0

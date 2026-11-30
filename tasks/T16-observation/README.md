@@ -97,7 +97,7 @@ Verified: inputs exist at 02a09d0 (pool v1, library v0, T09's worker, T07's toke
 
 **Record version 2 is built and passes the leak test, and no stop condition was hit.** At 12 worker processes the env runs **10,136 decisions/s on version 2, 1.19 ms per decision per process** (median of 3 runs within 0.6%), against 11,380 (1.06 ms; within 6.1%) on version 1 with the same seeds and teams. The difference, +0.13 ms, is mostly record building. That is ~5.3× T07's 33-token learner estimate: D7's calc revisit trigger (~6.3 ms) doesn't fire, and the env isn't within D10's ~3× (~2.1 ms), so collection stays synchronous. Both verdicts are provisional, as in T09 (Cost). On v1's training teams no opposing mon lacked a consistent library set once an Air Balloon bug was fixed, and 0 of 130,837 nonzero calcs differ from calcs on the prior set.
 
-What was built is in [env-workers](../../docs/areas/env-workers.md) (Record, version 2; Tensors; Leak test). All figures: 2026-11-28, M4 Max, Showdown 29f2d99, Node 24.22.3, pool v1's 40 training teams, library v0, random legal actions.
+What was built is in [observation-builder](../../docs/areas/observation-builder.md) (Record, version 2; Tensors; Leak test), split from env-workers.md at integration. All figures: 2026-11-28, M4 Max, Showdown 29f2d99, Node 24.22.3, pool v1's 40 training teams, library v0, random legal actions.
 
 ### Leak test
 
@@ -127,7 +127,7 @@ All three parts pass, as tests (`worker/obs/leak.test.ts`, `tyche/obs/test_obs.p
 
 ### Records against the sim, and calcs on the prior
 
-- **Records** (`worker/obs/record.test.ts`, 12 random games, 2,076 records): 7,348 PP checks, and 4,539 opposing items, 3,642 abilities and 17,613 moves the record calls revealed, all as the sim holds them; fainted opposing mons' abilities are skipped (env-workers.md, Gotchas: a fainted Mega reverts). Since review pass 1 it also checks weather, terrain, Trick Room, hazards and screens (387 records with weather or terrain, 1,473 hazards), the actives' volatiles, types and boosts (198 volatiles), and the sign of 7,174 damage and heal events. `noPrior` is 0. Scripted games cover an item handed over by Trick, Skill Swap from either side, and a berry Flung at a mon.
+- **Records** (`worker/obs/record.test.ts`, 12 random games, 2,076 records): 7,348 PP checks, and 4,539 opposing items, 3,642 abilities and 17,613 moves the record calls revealed, all as the sim holds them; fainted opposing mons' abilities are skipped (observation-builder.md, Gotchas: a fainted Mega reverts). Since review pass 1 it also checks weather, terrain, Trick Room, hazards and screens (387 records with weather or terrain, 1,473 hazards), the actives' volatiles, types and boosts (198 volatiles), and the sign of 7,174 damage and heal events. `noPrior` is 0. Scripted games cover an item handed over by Trick, Skill Swap from either side, and a berry Flung at a mon.
 - **Calcs on the prior** (`worker/obs/calcs.test.ts`, 8 random games): **0 of 130,837 nonzero calcs differ** from calcs on the prior set the builder chose, with the sim's state for what the player sees, except opposing HP and which attributes count as revealed, which come from the tracker; the test asserts 0. Its expected values reuse the builder's prior and the tracker's HP and reveal flags, repeat the builder's fallbacks, and go through the same `Calcs.compute`, so it checks how the inputs reach the calc. The choice of set is tested apart (`prior.test.ts`).
 - **The prior set isn't the true set** for 3,764 of 5,574 (opposing mon, decision) pairs (67.5%), counting spread and nature; its item, ability or moves differ for 2,916 (52.3%). At each mon's last decision of its game, 69 of 132 (52%).
 - **No consistent set on training teams:** two of the first three timed version 2 runs counted one mon each. The cause: Showdown announces an Air Balloon (`-item` with no `[from]`) before the line that hands it over by Trick, so the builder took a tricked balloon as the mon's own item. Items shown without `[from]` now count only at the next build, unless a hand-over came first. After the fix: 0 in 11,206 random games (scratch runs of 3,203 and 8,003 games, not kept), 0 in the final timed runs, and a scripted Trick case in `record.test.ts` that fails without the fix.
@@ -163,15 +163,15 @@ ms per decision per process, the median over runs of the median over workers:
 ### Not done, and limits
 
 - Left to later, per the brief: the evidence features, the second leak test (player against spectator stream), D7's 1760 fallback, and T10's tracker fixes. Held-out teams will count `noPrior` mons (team-pool.md).
-- Fields the raw tracker gets wrong stay wrong (env-workers.md, Gotchas): a fainted Mega's ability, own PP during a locked move (the last recorded value), a hidden forme's types (its base species'). Opposing `stats` are 0: the prior's spread isn't turned into stats.
-- Mechanics outside v1's training teams (review pass 2's scratch runs, ~300 random games on teams built for them): nothing threw, but with Zoroark and Imposter on the viewer's side the tracker misattributes moves (env-workers.md, Gotchas). Bug Bite and Pluck are handled by reading Showdown's code, not tested.
+- Fields the raw tracker gets wrong stay wrong (observation-builder.md, Gotchas): a fainted Mega's ability, own PP during a locked move (the last recorded value), a hidden forme's types (its base species'). Opposing `stats` are 0: the prior's spread isn't turned into stats.
+- Mechanics outside v1's training teams (review pass 2's scratch runs, ~300 random games on teams built for them): nothing threw, but with Zoroark and Imposter on the viewer's side the tracker misattributes moves (observation-builder.md, Gotchas). Bug Bite and Pluck are handled by reading Showdown's code, not tested.
 - The timed runs predate both review passes' fixes. Those change the builder only on lines that replace an ability or put another mon's berry on a mon, which no v1 training team produces.
-- The tensor scalings (divisors in env-workers.md, Tensors) are first guesses, not tuned.
-- The entry point's `games` list follows T14's brief; T14 had no branch to follow (For integration).
+- The tensor scalings (divisors in observation-builder.md, Tensors) are first guesses, not tuned.
+- The entry point's `games` list follows T14's brief; T14 had no branch to follow. Its merged format is the same (`GameSpec`, planning session, 2026-11-29).
 
 ## Outputs
 
-Setup as in AGENTS.md (Conventions), then from the root, with `nvm use` in the same command. The code and the record and tensor formats are in [env-workers](../../docs/areas/env-workers.md).
+Setup as in AGENTS.md (Conventions), then from the root, with `nvm use` in the same command. The code and the record and tensor formats are in [observation-builder](../../docs/areas/observation-builder.md).
 
 The acceptance tests (the leak test is `worker/obs/leak.test.ts` and the tensor half of `tyche/obs/test_obs.py`; the calcs on the prior and the prior-set share are `worker/obs/calcs.test.ts`, which prints them):
 
@@ -198,18 +198,3 @@ The cost, under the timing lock via this folder's `timed.sh` (a copy of T09's, o
 ```bash
 tasks/T16-observation/timed.sh zsh -c 'for i in 0 1 2; do for v in 1 2; do uv run python -m tyche.obs.bench --out tasks/T16-observation/results/bench-12.jsonl --record $v --workers 12 --runs 1 --start $i || exit 1; done; done' > tasks/T16-observation/results/bench-12.log 2>&1
 ```
-
-## For integration
-
-- **For a decision (D7, team-pool.md):** a Mega combination's sets can differ in base ability, so team-pool.md's "what the protocol reveals is fixed within a combination" doesn't hold for them. Once a Mega's base ability is shown, D7's file-order rule can pick a lighter consistent combination than "the consistent combination with the most summed weight" (8 of 2,053 single reveals in library v0, review pass 2). The code follows file order. Selecting on each combination's consistent weight would follow the other wording; a Mega's base ability is rarely shown in singles, so either is fine.
-- **plan.md, Compute,** a bullet after the one on T09's skeleton ("The learner bounds the M4 Max. ..."):
-  `- T16's record version 2 (the first cut of the observation, calcs on D7's prior) ran ~10.1k env decisions/s on 12 worker processes (median of 3 runs within 0.6%; 2026-11-28), with Python answering at random. Per decision per process: sim 0.28 ms, tracking 0.06, calcs 0.70, record 0.12, transfer 0.02, 1.19 ms in all, against 1.06 for version 1 with the same seeds and teams. That is ~5.3× T07's 33-token learner estimate.`
-- **decisions.md, D7, Revisit:** after "(the skeleton: not env-bound, ~5.8× T07's 33-token learner estimate; T09, 2026-11-26)", add "; record version 2, the first cut: ~5.3×, 1.19 ms per decision per process (T16, 2026-11-28)".
-- **decisions.md, D10:** replace "(not yet within 3×; the full observation builder is measured next)" with "(not yet within 3×: T16's first cut of the observation measured ~5.3×, 2026-11-28; the full observation is measured next)".
-
-- **AGENTS.md, Current state,** append to the line's last sentence: "Record version 2, the first-cut observation with calcs on D7's prior, is merged ([T16](tasks/T16-observation/README.md)): its builder in `worker/obs/` and its tensors in `tyche/obs/` ([env-workers](docs/areas/env-workers.md))."
-- **AGENTS.md, Areas,** the Env workers row:
-  `| Env workers | Walking skeleton (record v1, 288 calcs on true sets) and record v2 (first-cut observation, calcs on D7's prior, leak test), transport for both | \`worker/sim/\`, \`worker/calc/\`, \`worker/skeleton/\`, \`worker/obs/\`, \`tyche/transport/\`, \`tyche/obs/\` | [env-workers](docs/areas/env-workers.md) |`
-- **env-workers.md is ~200 lines,** past AGENTS.md's ~150. A split that keeps each part whole: `env-workers.md` (status, code, transport, record version 1, commands, gotchas) and a new `docs/areas/observation-record.md` (record version 2, tensors, static tables, leak test), linked from the row. Not done here, since the brief lists only env-workers.md.
-- **The tracker swap moved.** Both versions now construct the tracker in `worker/obs/tracker.ts` (`newClient`), which `env.ts` imports. In checklist.md, Joining the parts (Later in Phase 1), replace "swap `env.ts` to T10's layer" with "swap `newClient` in `worker/obs/tracker.ts` to T10's layer", and in its Ready list, T10's "swapping to the layer is an import change" holds with `worker/obs/tracker.ts` for `env.ts`. T10's brief points at `env.ts` three times (Inputs: the NatDex `Generations` filter, now in `tracker.ts`; Deliverables and its constructor note: the swap): once T16 merges, those are `worker/obs/tracker.ts`, and `newClient(side)` is the one constructor call.
-- **T14's game schedule:** T14 had no branch when this was built. `worker/obs/main.ts` takes `games: [{seed, teams}, ...]` (game i plays `games[i]`, then the worker plays nothing more), and `EnvConfig.games` may now return null to close a slot. If T14's schedule format differs, `worker/obs/main.ts` should take T14's. For max-damage on version 2, the opposing active is always calc column 0 (`calcs[0][0][j][0]`), and `active[6]` says whether there is one.

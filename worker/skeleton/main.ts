@@ -3,7 +3,7 @@
 // for every open decision across its battles, then one action per record back, until a stop frame.
 // With `echo`, it sends the same batch of `echo` blank records every step and plays no battles: that
 // times the transport alone. With `games`, a list of {seed, teams}, game i plays games[i] (the eval runner's
-// schedule, tyche/eval/run.py); games past the list are drawn from `pool`. With `maskCheck`, it tries every
+// schedule, tyche/eval/run.py), and the worker plays no more once the list is done. With `maskCheck`, it tries every
 // action of every decision on a copy of the battle before applying any (worker/eval/probe.ts), and adds the
 // counts to its stats frame.
 import { MaskCheck } from '../eval/probe.ts';
@@ -76,7 +76,7 @@ if (cfg.echo) {
 	const env = new Env({
 		worker: cfg.worker, battles: cfg.battles, seed: cfg.seed, pool: loadPool(cfg.pool), turnCap: cfg.turnCap,
 		log: msg => process.stderr.write(`worker ${cfg.worker}: ${msg}\n`),
-		// Past the list, games[id] is undefined, and Env draws from the pool.
+		// Past the list, games[id] is undefined, and the slot closes.
 		games: games && (id => games[id]),
 	});
 	const check = cfg.maskCheck ? new MaskCheck() : null;
