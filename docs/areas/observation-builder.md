@@ -2,10 +2,11 @@
 
 Component 2 of plan.md, as far as it is built: record version 2, the first cut of Network v0's observation, written per decision by the Node env workers ([env-workers](env-workers.md)), and the tensors the net reads. [T16](../../tasks/T16-observation/README.md) built it on @pkmn/client as is. D7 owns the design.
 
-## Status (2026-11-28)
+## Status (2026-11-29)
 
 - **Record version 2** carries the field, items, abilities, volatiles, PP, Mega and Z availability, the last 16 events, and calcs on D7's prior instead of the opponents' true sets. It passes the hidden-content leak test (Leak test, below). At 12 workers it ran ~10.1k decisions/s, 1.19 ms per decision per process, against 1.06 ms for version 1 with the same seeds and teams (T16, Result: Cost).
-- Not in it yet: the evidence features; T22's second leak test (player against spectator stream) and D7's 1760 fallback (a mon with no consistent library set gets no calcs); T10's tracker fixes. Opposing `stats` are 0: the prior's spread isn't turned into stats.
+- Not in it yet: the evidence features; T22's second leak test (player against spectator stream) and D7's 1760 fallback (a mon with no consistent library set gets no calcs). Opposing `stats` are 0: the prior's spread isn't turned into stats.
+- Tracking is T10's layer over @pkmn/client (Tracker layer, below), for both record versions. Illusion and Transform are T20's.
 - An opposing Transform or Illusion doesn't stop a version 2 worker, as it does a version 1 worker (env-workers, Status): T16's review pass 2 ran ~300 random games on teams built for such mechanics (Illusion, Imposter, Transform, Trace, Mummy, Skill Swap, Entrainment, Fling and more) without an error (scratch runs, not kept). It does misattribute moves with Zoroark and Imposter on the viewer's side (Gotchas).
 
 ## Code
@@ -115,11 +116,34 @@ What the tests cover (AGENTS.md, Conventions: Tests):
 - `worker/obs/dex.test.ts`: the committed static tables match the Dex.
 - `tyche/obs/test_obs.py`: the version 2 round trip, both ends refusing another version, the tensors' shapes, ids, masks and calcs on real records, and their purity.
 
+## Tracker layer
+
+`worker/tracker/layer.ts` ([T10](../../tasks/T10-tracker-layer/README.md), 2026-11-29): `Tracker`, a subclass of @pkmn/client 0.7.4's `Battle`, which `newClient` returns. It puts its own `Pokemon` subclass in through the client's `Side` provider; the package is unchanged. Its constructor takes the client's first two arguments: the `Generations` and the player's side, or null for the spectator's stream.
+
+It fixes, each with a test in `worker/tracker/layer.test.ts` where the raw client differs from the sim and the layer matches it (each test fails with its fix removed):
+- **Move slots:** request slots get the move's name and `virtual: false`, request ids (`return102`, `hiddenpowerfire`) become moves (`return`, `hiddenpower`), and duplicates merge. `rememberMove` then counts PP on the one slot, so own bench mons' PP is the sim's.
+- **A request listing a move without PP** (locked move, recharge, Struggle) keeps the active's slots instead of emptying them.
+- **Pressure:** the client compares the foe's ability id with `'Pressure'`, so it never counted the extra PP. The layer counts it, capped at the move's max.
+- **`megaUsed` and `zUsed`** per side, from `-mega` and `-zpower`. They survive a fainted Mega's revert. A damaging Z-Move's name is kept out of the mon's moves.
+- **Counters:** a `-heal` without `[from]` (Recover, Roost, Leech Seed's silent heal) no longer zeroes the sleep and toxic counters, any status other than toxic (Rest) clears the toxic counter, and the toxic counter stops at 15.
+- **Charge turns:** `-prepare` of a charge move adds `twoturnmove` and the move's volatile until the mon's next move; `-anim` (sun, Power Herb) removes them. Chilly Reception's `-prepare` adds nothing.
+- **Future attacks:** a Future Sight or Doom Desire whose target fainted, shown only by a `-hint`, is removed.
+- **Pending slot effects** in `sideConditions`, as the client keeps Future Sight: `wish` until its heal or the end of the next turn, `healingwish` and `lunardance` until their heal (gen 9 keeps them through a full-HP switch-in).
+- **Volatiles:** `gastroacid` at `-endability`, which only Gastro Acid sends at the pin; Yawn kept through another status, as the sim keeps it.
+- **`types`** includes a type added by Forest's Curse or Trick-or-Treat, as the sim's `getTypes()` does. The record's two slots drop it for a dual-type mon.
+- **Regenerator:** an opposing mon switching out gains a third of its max HP when its ability is Regenerator, revealed or the only one its species has (Tornadus-Therian in v1), and isn't suppressed. The estimate starts from the shown HP, which Showdown rounds up to a percent. Own mons' HP comes from the request.
+- **Allowlist:** `IGNORED` lists the types the client may ignore (hit results, hints, text, timestamps, room lines), and the layer reads `-zpower`, `-prepare`, `-anim` and `-hint`. Any other type the client has no handler for throws, naming it.
+
+Left to T20: Illusion (T08's partial re-attribution at `|replace|` is in, untested); a transformed own mon's request moves, which the client writes onto the foe's entry; and the PP of an own Z-Move's base move when the user is forced out before its next request (the line names only the Z-Move).
+
+Checked on 2026-11-29 with `node tasks/T10-tracker-layer/check.ts 1000` (T10, Outputs): no throws and no type outside the allowlist on T04's replays and on 1,000 random games between all 50 v1 teams. On those games it also compares, at each decision, own move slots and PP, opposing revealed moves, and the actives' sleep and toxic counters, types, `yawn`, `gastroacid` and `twoturnmove` with the sim; the layer's only mismatches were the Z-Move case (T10, Result).
+
 ## Gotchas
 
-- **The builder keeps three things the raw tracker loses.** @pkmn/client sets an own mon's max HP to 100 once it faints (`0 fnt`), so `stats` keeps the last one seen. A locked move's request lists no PP, and the tracker then empties the active mon's move slots, so own PP falls back to the last value recorded for that mon and move (stale by any use since). And it sets a mon's base ability from any `-ability` line, including Trace's (`[from] ability: Trace`) and the Mega's at `detailschange`, so the prior tracks the base ability itself (Prior, above).
-- **A fainted Mega reverts** (`|detailschange|p1: Scizor|Scizor, M|[silent]`), and @pkmn/client then sets its ability to its base species' first ability (Swarm, not Technician). So a fainted opposing Mega's `ability` in version 2 can be wrong; it gets no calcs. `record.test.ts` skips fainted mons' abilities (2026-11-28). T10's layer is where such fixes go.
+- **The builder works around three things the raw tracker loses.** @pkmn/client sets an own mon's max HP to 100 once it faints (`0 fnt`), so `stats` keeps the last one seen. A locked move's request lists no PP, and the raw tracker then emptied the active mon's move slots, so own PP fell back to the last value recorded for that mon and move. T10's layer keeps the slots, so the builder's `pp` map no longer matters for that case, and its own `megaUsed` and `zUsed` repeat the layer's. And it sets a mon's base ability from any `-ability` line, including Trace's (`[from] ability: Trace`) and the Mega's at `detailschange`, so the prior tracks the base ability itself (Prior, above).
+- **A fainted Mega reverts** (`|detailschange|p1: Scizor|Scizor, M|[silent]`), and @pkmn/client then sets its ability to its base species' first ability (Swarm, not Technician). So a fainted opposing Mega's `ability` in version 2 can be wrong; it gets no calcs. `record.test.ts` skips fainted mons' abilities (2026-11-28). T10's layer leaves it, since the tensors' `present` leaves fainted mons out.
 - **The sim stamps `|t:|` lines with the clock.** The builder skips them, so records don't depend on them, and the paired leak test compares streams without them.
 - **Showdown announces an Air Balloon before the line that hands it over.** A Trick onto a balloon holder gives `|-item|p1a: Gholdengo|Air Balloon` (no `[from]`, as at switch-in) and only then `|-item|p1a: Gholdengo|Air Balloon|[from] move: Trick` (`setItem` runs the item's start event first). Taken line by line, the balloon looked like Gholdengo's own item and no library set was consistent: 1 mon in each of two 30 s bench windows (T16). Thief, Pickpocket and Bestow call `setItem` the same way. `record.test.ts` scripts the Trick case.
 - **Flung berries.** Fling of a berry gives `|-heal|p2a: Gholdengo|100/100|[from] item: Sitrus Berry|[of] p1a: Slowbro`, and @pkmn/client's `-heal` handler then sets Gholdengo's item to the berry, which it never held. Bug Bite and Pluck plausibly do the same through the eater's heal after `-enditem|...|[from] stealeat|...|[of] EATER` (not reproduced). The record's `item` shows the tracker's; the prior ignores these items. `record.test.ts` scripts the Fling case (T16's review pass 2).
+- **Types the corpus lacks throw:** `-nothing` (Splash) is in no replay or random game of T08's or T10's, and the allowlist first met it in the layer's tests. Add such a type to `IGNORED` once it is read and found to carry no state.
 - **Zoroark with Imposter on the viewer's side:** @pkmn/client credits the viewer's own Zoroark moves to the opposing mon its Ditto transformed into: 196 wrong revealed moves in ~300 random games, after which that mon has `noPrior` (T16's review pass 2, scratch runs). No v1 team or library set has Illusion.
