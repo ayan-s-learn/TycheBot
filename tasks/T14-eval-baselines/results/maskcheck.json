@@ -30,7 +30,7 @@
    "eject": 1944
   },
   "trapped": {
-   "sampled": 130,
+   "sampled": 28,
    "trap": 572,
    "eject": 0
   },
@@ -61,6 +61,7 @@
   }
  },
  "rare": [
+  "trapped",
   "maybeTrapped",
   "queued"
  ],
@@ -78,7 +79,7 @@
     "preview": 198,
     "move": 8934,
     "switch": 920,
-    "trapped": 44,
+    "trapped": 10,
     "maybeTrapped": 0,
     "mega": 369,
     "zmove": 506,
@@ -107,7 +108,7 @@
     "preview": 344,
     "move": 8200,
     "switch": 1501,
-    "trapped": 86,
+    "trapped": 18,
     "maybeTrapped": 0,
     "mega": 279,
     "zmove": 303,

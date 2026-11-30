@@ -86,7 +86,7 @@ Sources, each played until at least `--requests` decisions have been checked:
 The output has `pass` (no `maskedOut` in any source), `failures` summed, `kinds` (the two sampled sources summed, then each built pool), `rare` (kinds under 100 in the sampled sources), and per source the counts, the workers' own `[Invalid choice]` count (`invalidChoices`), games finished, and up to 20 failure examples with their requests. A rerun gives identical output. The command exits with status 1 if `pass` is false.
 
 Scope:
-- `maybeTrapped` and `queued` don't occur on v1's training teams (0 of 20,097 sampled requests): NatDex OU bans Arena Trap and Shadow Tag, v1 has no Magnet Pull species, and no Eject Pack. The built pools cover them.
+- `maybeTrapped` and `queued` don't occur on v1's training teams (0 of 20,097 sampled requests): NatDex OU bans Arena Trap and Shadow Tag, v1 has no Magnet Pull species, and no Eject Pack. `trapped` came up 28 times. The built pools cover all three.
 - Ultra Burst has no action (env-workers, Actions), and no pool team holds Ultranecrozium Z, so it isn't checked.
 - After Revival Blessing, the forced switch takes only a fainted mon. The mask handles it, and `probe.test.ts` scripts it, but no pool has the move, so the command doesn't sample it.
 - **The result holds while `worker/skeleton/mask.ts` and the queued-switch tracking in `env.ts` (`feed`, `apply`) are unchanged.** The mask depends on the request and that tracking, not on the record version, so it carries to v0-lite. Rerun the check after any change to either.

@@ -61,24 +61,21 @@
 
 ## Progress
 
-### 2026-11-28, review pass 1 fixes (partial)
+### 2026-11-29, review pass 1 fixes
 
 ```text
-State: active
-Verified: review pass 1 (independent Opus agent) found no important bugs and reproduced all four evals and the
-  mask check. Fixed since: Revival Blessing in writeMask and the probe (mask.test.ts, probe.test.ts; the revive test
-  fails on the old mask), `trapped` counted apart from locked moves, maskcheck.py exits 1 on failure, an
-  inverted-mask planted test, the damage_vs_active docstring, eval.md and README text. tsc and the probe and mask
-  tests pass.
-Pending: the mask check rerun after the mask.ts change (results/maskcheck.json), and the four evals rerun to
-  confirm they are unchanged; the Mask check table's trapped row and eval.md's rare kinds then need the new counts
-  (trapped proper was 28 of 130 sampled, per the reviewer).
-Next: rerun `uv run python -m tyche.eval.maskcheck --out tasks/T14-eval-baselines/results/maskcheck.json` and the
-  four Outputs commands to scratch; update the counts; run the full tests; commit; then review pass 2.
-Handoff: open
+State: done
+Verified: review pass 1 (independent Opus agent, 2026-11-28) found no important bugs and reproduced all four evals
+  and the mask check. Fixed since: Revival Blessing in writeMask and the probe (the new revive test fails on the old
+  mask), `trapped` counted apart from locked moves, maskcheck.py exits 1 on failure, an inverted-mask planted test,
+  the damage_vs_active docstring, eval.md and README text. After the fixes: the mask check reran (pass; only the
+  trapped counts changed, 130 to 28 sampled), the four evals reran identical to their committed files, tsc passes,
+  node --test 19 pass, uv run pytest 29 pass.
+Pending: review pass 2.
+Next: apply pass 2's fixes, then add the Reviewed: line.
 ```
 
-No mask fix was needed for v1's teams; the Revival Blessing fix in `mask.ts` is latent there (no pool team has the move).
+The Revival Blessing fix in `mask.ts` doesn't touch v1's games: no pool team has the move.
 
 
 ### 2026-11-28, session 1 (final)
@@ -131,7 +128,7 @@ Passes: on 40,194 requests, each of the 18 actions probed (723,492 probes), no l
 | Team Preview | 542 | 166 | 320 |
 | move | 17,134 | 8,873 | 7,796 |
 | forced switch | 2,421 | 998 | 1,944 |
-| `trapped` | 130 | 572 | 0 |
+| `trapped`, full move list | 28 | 572 | 0 |
 | `maybeTrapped` | 0 | 3,203 | 0 |
 | Mega | 648 | 0 | 0 |
 | Z-Move | 809 | 0 | 0 |
@@ -139,7 +136,7 @@ Passes: on 40,194 requests, each of the 18 actions probed (723,492 probes), no l
 | queued switch, mid-turn | 0 | 0 | 159 |
 
 - Sources: 10,052 requests from random games and 10,045 from games T09's checkpoint plays on both sides, both on v1's training teams; then 10,037 and 10,060 from random games on two built pools (eval.md, Mask check, for them and the eject pool's 30-turn cap).
-- `maybeTrapped` and the queued switch never occurred on v1's teams, as the brief expected, so the built pools cover them. In `trap`, 4,450 masked-in switches were `[Unavailable choice]`, the hidden Magnet Pull case.
+- `maybeTrapped` and the queued switch never occurred on v1's teams, as the brief expected, and trapping with the full move list came up 28 times, so the built pools cover all three. In `trap`, 4,450 masked-in switches were `[Unavailable choice]`, the hidden Magnet Pull case.
 - A test with planted mask bugs shows the check catches them (`worker/eval/probe.test.ts`). Scope, and when to rerun the check: eval.md, Mask check.
 
 ### Limits
