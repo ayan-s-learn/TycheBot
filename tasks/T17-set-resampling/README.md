@@ -30,9 +30,10 @@
 
 ```text
 State: done
-Verified: every acceptance check passes (Result). The user accepted the structure pins under D4 as written (2026-11-30)
-Pending: review pass 2 (workflow.md, Task session, step 7). Pass 1 (Opus, high, 2026-11-30) found no code bugs; its doc fixes and a seed type fix are in 620f21a
-Next: run pass 2, apply its fixes, then add the Reviewed: line
+Verified: every acceptance check passes (Result), rerun after the review fixes: 37 of 37 Node tests, tsc, stats.ts and games.ts with output unchanged but timings. The user accepted the structure pins under D4 as written (2026-11-30)
+Pending: nothing
+Next: a planning session integrates it (For integration)
+Reviewed: passes 1 and 2 (Opus, high, 2026-11-30), neither found a code bug; fixes in 620f21a and 075f4ab. The user's own review isn't recorded here
 ```
 
 ```text
