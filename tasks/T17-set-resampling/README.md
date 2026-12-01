@@ -28,6 +28,13 @@
 
 ## Progress
 
+```text
+State: active
+Verified: nothing yet
+Pending: all acceptance checks
+Next: write worker/pool/resample.ts and its tests, then wire it into drawGame behind an option
+```
+
 ## Result
 
 ## Outputs
