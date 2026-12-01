@@ -36,6 +36,14 @@
 
 ## Progress
 
+### 2026-11-30, review pass 2 (final)
+
+State: done
+Verified: pass 2 (an independent Opus agent) found one regression: a charging mon that hit itself in confusion kept the layer's charge volatiles (the sim aborts the charge with no `cant` line). Fixed, with a test from its seed. Also fixed: a Z-Wish wasn't a pending Wish; the README's reason for T14's skeleton reruns (record version 1 reads tracked HP, not PP). Its rarer misses are listed in observation-builder.md (Tracker layer). A short independent pass on that commit (93f2392) found no code bug and one wrong doc sentence on turn 256, fixed here. `layer.test.ts` 24 of 24, `mutate.py` 26 removals each caught, Node tests 57 of 57, pytest 35 of 35, tsc, and `check.ts 1000` identical to `check.json`.
+Pending: none.
+Next: none; a planning session merges it.
+Reviewed: passes 1 and 2 (2026-11-30), fixes in 9d99e22, 93f2392 and this entry's commit; the user's own review isn't recorded here.
+
 ### 2026-11-30, review pass 1
 
 State: done
