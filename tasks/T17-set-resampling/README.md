@@ -29,6 +29,13 @@
 ## Progress
 
 ```text
+State: done
+Verified: every acceptance check passes (Result). The user accepted the structure pins under D4 as written (2026-11-30)
+Pending: review (workflow.md, Task session, step 7)
+Next: apply review fixes, then add the Reviewed: line
+```
+
+```text
 State: blocked (stop condition: keeping structure leaves Excadrill, Skarmory and Iron Valiant only their own set on over 5% of their draws; needs the user's or a replan's call on D4, Result)
 Verified: every acceptance check passes at 4353847 + this branch, Showdown 29f2d99, pool v1, library v0 (Result)
 Pending: nothing, unless D4's structure rule changes
@@ -37,7 +44,7 @@ Next: if the pins are accepted, set State to done and open the PR. If D4 changes
 
 ## Result
 
-**Stop condition met.** Keeping structure leaves a mon only its own set, so Team Preview still identifies it, on more than 5% of draws for three species: Excadrill on every draw (the Z count: its only non-Z library set is its own), Skarmory on 25% (the hazard flags) and Iron Valiant on 8.3% (the Z count: its own set is the library's only Z set). Across species with more than one library set it is 0.78% of marked draws; Aerodactyl, Thundurus-Therian and Blaziken never change because each has one set. This design never runs out of eligible sets, since a mon's own set always keeps the structure, but these three get the outcome the condition was meant to catch. Everything else is done. The options: accept the pins under D4 as written (my recommendation, since they are 0.78% of draws and D4 names the structure to keep), or loosen D4's structure rule. Neither half of the rule alone removes all the pins (`constraints.ts`, below).
+**Stop condition met.** Keeping structure leaves a mon only its own set, so Team Preview still identifies it, on more than 5% of draws for three species: Excadrill on every draw (the Z count: its only non-Z library set is its own), Skarmory on 25% (the hazard flags) and Iron Valiant on 8.3% (the Z count: its own set is the library's only Z set). Across species with more than one library set it is 0.78% of marked draws; Aerodactyl, Thundurus-Therian and Blaziken never change because each has one set. This design never runs out of eligible sets, since a mon's own set always keeps the structure, but these three get the outcome the condition was meant to catch. Everything else is done. The user accepted the pins under D4 as written (2026-11-30), rather than loosening D4's structure rule. Neither half of the rule alone removes all the pins (`constraints.ts`, below).
 
 **Design** (team-pool.md, Resampling). Conditioning on the whole team skews the draws less than requiring each mon to keep its own tags, under which a team's only Stealth Rock setter would always keep Stealth Rock. Marking comes first, so the share marked isn't pulled below 1/2, which was the brief's Watch-for. `drawGame`'s signature is unchanged because `worker/obs/leak.test.ts`, outside this task's paths, calls it with variadic parts. `resampleGame` sits beside it, and `Env` applies it when `resample` is set.
 
@@ -73,4 +80,4 @@ Each `evidence/*.txt` is the output of these commands at this branch's head, red
 - **env-workers.md, Transport,** after "Version 2's takes `library` (a `species_sets.json`), and `pool` only when there is no `games`.", add: "Either config takes `resample`, a `species_sets.json`: both teams of every game drawn from the pool are then resampled from it (D4; [team-pool](team-pool.md), Resampling). Games from `games` play as given. Off when absent. Python passes it in `extra`."
 - **env-workers.md, Code:** in the `worker/sim/battles.ts` row, after "`drawGame`: seeds and teams from (run seed, worker, game).", add "`resampleGame`: a game's two teams resampled (D4), each from a seed from the same parts." In the `worker/skeleton/env.ts` row, add "`resample` (a library from `worker/pool/resample.ts`'s `loadSets`) resamples pool games' sets."
 - **AGENTS.md, Areas,** the Team pool row. Status: "v1: 50 teams, 10 held out; library v0: 1063 sets; per-game resampling (T17)". Code: add `worker/pool/`.
-- **decisions.md, D4,** only if the pins are accepted. After "Keep team structure: Mega/Z count, Stealth Rock setter, hazard removal.", add: "Structure is kept on the whole team, not per mon: Mega and Z-Crystal counts, and whether some mon sets Stealth Rock and whether some mon removes hazards. Where that leaves a mon only its own set (0.8% of draws in pool v1; Excadrill on every draw), the set stays (the user's call, <date>; T17)."
+- **decisions.md, D4.** After "Keep team structure: Mega/Z count, Stealth Rock setter, hazard removal.", add: "Structure is kept on the whole team, not per mon: Mega and Z-Crystal counts, and whether some mon sets Stealth Rock and whether some mon removes hazards. Where that leaves a mon only its own set (0.8% of draws in pool v1; Excadrill on every draw), the set stays (the user's call, 2026-11-30; T17)."
