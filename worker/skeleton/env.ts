@@ -7,7 +7,8 @@ import { Builder, type Entry } from '../obs/builder.ts';
 import type { Library } from '../obs/prior.ts';
 import * as R2 from '../obs/record.ts';
 import { type Client, newClient } from '../obs/tracker.ts';
-import { drawGame, Game, type GameSpec, SIDES, type Side } from '../sim/battles.ts';
+import type { SetLibrary } from '../pool/resample.ts';
+import { drawGame, Game, type GameSpec, resampleGame, SIDES, type Side } from '../sim/battles.ts';
 import { choiceOf, kindOf, monName, type Request, SWITCH, writeMask } from './mask.ts';
 import { BOOSTS, KIND, OFFSET, RECORD_WORDS, STATUS } from './record.ts';
 import { moveId, speciesId } from './vocab.ts';
@@ -23,6 +24,8 @@ export interface EnvConfig {
 	log?: (msg: string) => void;
 	/** Game `id`'s seed and teams, instead of a draw from the pool. null: no game, and the slot closes. */
 	games?: (id: number) => GameSpec | null;
+	/** Resample both teams' sets from this library when drawing from the pool (D4). Games from `games` play as given. */
+	resample?: SetLibrary;
 	/** The record version to write: 1 (the default) or 2, which needs `library`. */
 	record?: 1 | 2;
 	library?: Library;
@@ -75,7 +78,7 @@ export class Env {
 
 	private open(): Slot | null {
 		const id = this.nextGame++;
-		const spec = this.cfg.games ? this.cfg.games(id) : drawGame(this.cfg.pool, this.cfg.seed, this.cfg.worker, id);
+		const spec = this.cfg.games ? this.cfg.games(id) : this.draw(id);
 		if (!spec) return null;
 		const game = new Game(spec);
 		const player = (side: Side): Player => {
@@ -89,6 +92,11 @@ export class Env {
 			return { client: builder.client, calcs: null, builder, queued: null };
 		};
 		return { id, game, players: [player(0), player(1)], invalid: [0, 0] };
+	}
+
+	private draw(id: number) {
+		const spec = drawGame(this.cfg.pool, this.cfg.seed, this.cfg.worker, id);
+		return this.cfg.resample ? resampleGame(spec, this.cfg.resample, this.cfg.seed, this.cfg.worker, id) : spec;
 	}
 
 	resetStats() {

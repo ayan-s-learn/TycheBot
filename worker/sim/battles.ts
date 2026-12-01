@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { resample, type SetLibrary } from '../pool/resample.ts';
 import { Battle, extractChannelMessages, FORMAT, PRNG } from './showdown.ts';
 
 export const SIDES = ['p1', 'p2'] as const;
@@ -31,6 +32,12 @@ export interface GameSpec { seed: PRNGSeed, teams: [string, string] }
 export function drawGame(pool: string[], ...parts: (string | number)[]): GameSpec {
 	const draw = new PRNG(seedOf('teams', ...parts));
 	return { seed: seedOf('battle', ...parts), teams: [draw.sample(pool), draw.sample(pool)] };
+}
+
+/** The game with both teams' sets resampled (D4), each team from its own seed, which follows from `parts`. */
+export function resampleGame(spec: GameSpec, library: SetLibrary, ...parts: (string | number)[]): GameSpec {
+	const team = (i: Side) => resample(spec.teams[i], library, seedOf('sets', ...parts, i)).team;
+	return { seed: spec.seed, teams: [team(0), team(1)] };
 }
 
 export class Game {

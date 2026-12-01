@@ -3,7 +3,8 @@
 // open decision across its battles and one action per record back, until a stop frame. The config is JSON in
 // argv[2]: `fds` (read, write), `library` (a species_sets.json), and either `pool` (a teams.jsonl, whose training
 // teams are drawn) or `games`, a fixed list of {seed, teams}: game i plays games[i], and the worker plays no more
-// once the list is done.
+// once the list is done. With `resample`, a species_sets.json, pool games' sets are resampled from it (D4).
+import { loadSets } from '../pool/resample.ts';
 import { Env } from '../skeleton/env.ts';
 import { FRAME, HEADER_BYTES, Pipe, RESET_STATS } from '../skeleton/frames.ts';
 import { type GameSpec, loadPool } from '../sim/battles.ts';
@@ -14,7 +15,7 @@ import { VOCAB2 } from './vocab.ts';
 
 interface Config {
 	worker: number, battles: number, seed: string | number, pool?: string, games?: GameSpec[], library: string,
-	turnCap: number, fds: [number, number],
+	turnCap: number, fds: [number, number], resample?: string,
 }
 const cfg: Config = JSON.parse(process.argv[2]);
 const pipe = new Pipe(cfg.fds[0], cfg.fds[1], VERSION);
@@ -28,6 +29,7 @@ let transfer = 0, frames = 0, window0 = performance.now(), cpu0 = process.cpuUsa
 const env = new Env({
 	worker: cfg.worker, battles: cfg.battles, seed: cfg.seed, pool: cfg.pool ? loadPool(cfg.pool) : [], turnCap: cfg.turnCap,
 	games: games ? id => games[id] ?? null : undefined, record: 2, library,
+	resample: cfg.resample ? loadSets(cfg.resample) : undefined,
 	log: msg => process.stderr.write(`worker ${cfg.worker}: ${msg}\n`),
 });
 let ended = env.ended.slice();

@@ -1,0 +1,12 @@
+full: skew > 0.05 on 28 of 73 species, > 0.10 on 25; draw-weighted mean 0.104. Draws left one set of several: 0.0078 of all
+  Excadrill              1.000 of its draws
+  Skarmory               0.250 of its draws
+  Iron Valiant           0.083 of its draws
+  Great Tusk             0.023 of its draws
+  Kingambit              0.021 of its draws
+Mega and Z only: skew > 0.05 on 16 of 73 species, > 0.10 on 14; draw-weighted mean 0.057. Draws left one set of several: 0.0057 of all
+  Excadrill              1.000 of its draws
+  Iron Valiant           0.083 of its draws
+  Kingambit              0.021 of its draws
+hazards only: skew > 0.05 on 18 of 73 species, > 0.10 on 13; draw-weighted mean 0.059. Draws left one set of several: 0.0010 of all
+  Skarmory               0.250 of its draws
