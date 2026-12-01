@@ -8,7 +8,7 @@ import { loadSets } from '../../worker/pool/resample.ts';
 import { loadPool } from '../../worker/sim/battles.ts';
 import { PRNG } from '../../worker/sim/showdown.ts';
 import { randomLegal, step } from '../../worker/skeleton/drive.ts';
-import { Env } from '../../worker/skeleton/env.ts';
+import { Env, type Slot } from '../../worker/skeleton/env.ts';
 
 const N = Number(process.argv[2] ?? 200);
 const path = 'data/priors/v0/species_sets.json';
@@ -16,18 +16,20 @@ const errors: string[] = [];
 const env = new Env({
 	worker: 0, battles: 16, seed: 'T17 games', pool: loadPool('data/pool/v1/teams.jsonl'), turnCap: 300,
 	record: 2, library: new Library(path), resample: loadSets(path),
-	log: msg => errors.push(msg),
+	log: msg => errors.push(msg), onEnd: scan,
 });
 const prng = new PRNG('1,7,1,7');
-const t0 = performance.now();
-while (env.counts.games < N) {
-	for (const slot of env.slots) {
-		for (const chunks of slot.game.chunks) {
-			for (const chunk of chunks) {
-				if (chunk.startsWith('|error|') && !chunk.startsWith('|error|[Unavailable choice]')) errors.push(`game ${slot.id}: ${chunk}`);
-			}
+// Before each step, and at a game's end for the output of its last choices, which no step collects.
+function scan(slot: Slot) {
+	for (const chunks of slot.game.chunks) {
+		for (const chunk of chunks) {
+			if (chunk.startsWith('|error|') && !chunk.startsWith('|error|[Unavailable choice]')) errors.push(`game ${slot.id}: ${chunk}`);
 		}
 	}
+}
+const t0 = performance.now();
+while (env.counts.games < N) {
+	env.slots.forEach(scan);
 	step(env, (_i, mask) => randomLegal(mask, n => prng.random(n)));
 }
 const c = env.counts;

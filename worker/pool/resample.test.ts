@@ -23,22 +23,22 @@ test('the same seed gives the same team', () => {
 });
 
 test('resampled teams keep their structure, marked mons draw library sets, and half are marked', () => {
-	let marked = 0, mons = 0;
+	let count = 0, mons = 0;
 	for (let n = 0; n < 4000; n++) {
 		const team = POOL[n % POOL.length];
-		const { team: out, replaced } = resample(team, LIBRARY, seedOf('t', 3, n));
+		const { team: out, marked } = resample(team, LIBRARY, seedOf('t', 3, n));
 		const before = Teams.unpack(team)!, after = Teams.unpack(out)!;
 		assert.equal(structure(after.map(tagsOf)), structure(before.map(tagsOf)));
 		const given = team.split(']'), got = out.split(']');
 		for (let i = 0; i < 6; i++) {
 			assert.equal(after[i].species, before[i].species);
-			if (replaced[i]) assert.ok(LIBRARY[before[i].species].some(e => e.set === got[i]));
+			if (marked[i]) assert.ok(LIBRARY[before[i].species].some(e => e.set === got[i]));
 			else assert.equal(got[i], given[i]);
 		}
-		marked += replaced.filter(Boolean).length;
+		count += marked.filter(Boolean).length;
 		mons += 6;
 	}
-	assert.ok(Math.abs(marked / mons - 0.5) < 0.02, `${marked / mons}`);
+	assert.ok(Math.abs(count / mons - 0.5) < 0.02, `${count / mons}`);
 });
 
 test("the env resamples pool games only when asked, and plays a schedule's games as given", () => {

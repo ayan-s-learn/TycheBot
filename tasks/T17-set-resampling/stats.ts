@@ -24,12 +24,12 @@ for (const [sp, entries] of Object.entries(library)) index.set(sp, new Map(entri
 
 // Exact marginals of each marked mon's tag class under the conditional, by enumeration.
 const exactCache = new Map<string, Map<string, number>[]>();
-function exact(t: number, replaced: boolean[]) {
-	const key = `${t}/${replaced.map(Number).join('')}`;
+function exact(t: number, mask: boolean[]) {
+	const key = `${t}/${mask.map(Number).join('')}`;
 	const hit = exactCache.get(key);
 	if (hit) return hit;
 	const mons = Teams.unpack(pool[t])!, tags = mons.map(tagsOf), want = structure(tags);
-	const marked = mons.flatMap((m, i) => replaced[i] ? [i] : []);
+	const marked = mons.flatMap((m, i) => mask[i] ? [i] : []);
 	const classes = marked.map(i => {
 		const by = new Map<string, { tags: Tags, w: number }>();
 		for (const e of library[mons[i].species]) {
@@ -64,14 +64,14 @@ const classWeight = (entries: LibraryEntry[], key: string) => entries.filter(e =
 const t0 = performance.now();
 for (let n = 0; n < N; n++) {
 	const t = n % pool.length;
-	const { team, replaced } = resample(pool[t], library, seedOf('T17 stats', n));
+	const { team, marked: mask } = resample(pool[t], library, seedOf('T17 stats', n));
 	const before = Teams.unpack(pool[t])!, after = Teams.unpack(team)!;
 	if (structure(after.map(tagsOf)) !== structure(before.map(tagsOf))) changedStructure++;
 	const given = pool[t].split(']'), got = team.split(']');
-	const marginals = exact(t, replaced);
+	const marginals = exact(t, mask);
 	let j = 0;
 	for (let i = 0; i < 6; i++) {
-		if (!replaced[i]) continue;
+		if (!mask[i]) continue;
 		marked++;
 		const sp = before[i].species, entries = library[sp];
 		if (norm(got[i]) !== norm(given[i])) changed++;

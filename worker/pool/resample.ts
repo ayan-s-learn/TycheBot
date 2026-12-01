@@ -56,21 +56,21 @@ function classes(entries: LibraryEntry[]): Class[] {
 }
 
 /** A packed team with its sets resampled, and which mons were marked (a marked mon may draw its own set again). */
-export function resample(team: string, library: SetLibrary, seed: PRNGSeed): { team: string, replaced: boolean[] } {
+export function resample(team: string, library: SetLibrary, seed: PRNGSeed): { team: string, marked: boolean[] } {
 	const prng = new PRNG(seed);
 	const out = team.split(']');
 	const mons = Teams.unpack(team)!;
 	const tags = mons.map(tagsOf);
-	const replaced = mons.map(() => prng.randomChance(1, 2));
-	const marked = mons.flatMap((m, i) => replaced[i] ? [i] : []);
-	const options = marked.map(i => {
+	const marked = mons.map(() => prng.randomChance(1, 2));
+	const drawn = mons.flatMap((m, i) => marked[i] ? [i] : []);
+	const options = drawn.map(i => {
 		const entries = library[mons[i].species];
 		if (!entries) throw new Error(`no library sets for ${mons[i].species}`);
 		return classes(entries);
 	});
 	// reach[k][s]: the weight of the first k marked mons' draws that, with the unmarked mons, give state s.
 	const reach = [new Float64Array(STATES)];
-	reach[0][structure(tags.filter((t, i) => !replaced[i]))] = 1;
+	reach[0][structure(tags.filter((t, i) => !marked[i]))] = 1;
 	for (const cs of options) {
 		const prev = reach.at(-1)!, next = new Float64Array(STATES);
 		for (let s = 0; s < STATES; s++) if (prev[s]) for (const c of cs) next[plus(s, c.tags)] += prev[s] * c.weight;
@@ -78,14 +78,14 @@ export function resample(team: string, library: SetLibrary, seed: PRNGSeed): { t
 	}
 	let s = structure(tags);
 	if (!reach.at(-1)![s]) throw new Error(`no draw keeps the structure: ${team}`);
-	for (let k = marked.length - 1; k >= 0; k--) {
+	for (let k = drawn.length - 1; k >= 0; k--) {
 		const ways: { s: number, c: Class, weight: number }[] = [];
 		for (let p = 0; p < STATES; p++) {
 			if (reach[k][p]) for (const c of options[k]) if (plus(p, c.tags) === s) ways.push({ s: p, c, weight: reach[k][p] * c.weight });
 		}
 		const way = pick(ways, prng);
-		out[marked[k]] = pick(way.c.entries, prng).set;
+		out[drawn[k]] = pick(way.c.entries, prng).set;
 		s = way.s;
 	}
-	return { team: out.join(']'), replaced };
+	return { team: out.join(']'), marked };
 }

@@ -1,1 +1,1 @@
-200 games in 27.3 s: 0 truncated at turn 300, 29195 decisions, 0 [Invalid choice], 0 [Unavailable choice], 0 noPrior, 0 errors
+200 games in 27.7 s: 0 truncated at turn 300, 29195 decisions, 0 [Invalid choice], 0 [Unavailable choice], 0 noPrior, 0 errors

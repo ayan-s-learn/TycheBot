@@ -1,4 +1,4 @@
-100000 teams resampled in 99.0 s (with the checks); structure changed on 0
+100000 teams resampled in 8.9 s (with the checks); structure changed on 0
 marked 0.5006 of mons; set changed on 0.4254 of mons (0.8498 of marked)
 73 species drawn. Skew (TV, library weights vs conditional): median 0.0015, >0.01: 35, >0.05: 29, >0.10: 25
 Sampling error (TV, draws vs conditional), summed over species: 1.185; a multinomial sample of the same sizes: 1.123

@@ -62,13 +62,13 @@ Next: if the pins are accepted, set State to done and open the PR. If D4 changes
 
 Resampling took about 0.04 ms per team in a one-off loop of 20,000 calls in this session (one process, normal priority, not under the timing lock, not committed), negligible beside a game's decisions.
 
-**Limits.** The skew figures are for pool v1 and library v0, and change with either. `noPrior` is 0 in 200 games, which shows that resampled sets are library sets, not that D7's prior is right.
+**Limits.** The skew figures are for pool v1 and library v0, and change with either. `resample` throws when some marked subset has no draw that keeps the structure: never on v1's training teams, but on 50% and 60% of seeds for two held-out teams (team-pool.md, Resampling), so held-out teams can't be resampled with library v0. `noPrior` is 0 in 200 games, which shows that resampled sets are library sets, not that D7's prior is right.
 
 ## Outputs
 
 From the root, after setup (AGENTS.md, Conventions), with `nvm use` in the same command:
 
-- `node tasks/T17-set-resampling/stats.ts [N]`: N resampled teams (default 100,000), seeds `seedOf('T17 stats', n)`. Writes `evidence/stats.txt`. It exits 1 if any team's structure changes. It takes about 100 s.
+- `node tasks/T17-set-resampling/stats.ts [N]`: N resampled teams (default 100,000), seeds `seedOf('T17 stats', n)`. Writes `evidence/stats.txt`. It exits 1 if any team's structure changes. It takes about 10 s.
 - `node tasks/T17-set-resampling/validate.ts [N]`: the first N of those teams (default 10,000). Writes `evidence/validate.txt` and exits 1 on a failure.
 - `node tasks/T17-set-resampling/games.ts [N]`: N games through `Env` (default 200). Writes `evidence/games.txt` and exits 1 on an error, an `[Invalid choice]` or a `noPrior`.
 - `node tasks/T17-set-resampling/constraints.ts`: the exact skew and pins per structure variant. Writes `evidence/constraints.txt`.
@@ -80,4 +80,4 @@ Each `evidence/*.txt` is the output of these commands at this branch's head, red
 - **env-workers.md, Transport,** after "Version 2's takes `library` (a `species_sets.json`), and `pool` only when there is no `games`.", add: "Either config takes `resample`, a `species_sets.json`: both teams of every game drawn from the pool are then resampled from it (D4; [team-pool](team-pool.md), Resampling). Games from `games` play as given. Off when absent. Python passes it in `extra`."
 - **env-workers.md, Code:** in the `worker/sim/battles.ts` row, after "`drawGame`: seeds and teams from (run seed, worker, game).", add "`resampleGame`: a game's two teams resampled (D4), each from a seed from the same parts." In the `worker/skeleton/env.ts` row, add "`resample` (a library from `worker/pool/resample.ts`'s `loadSets`) resamples pool games' sets."
 - **AGENTS.md, Areas,** the Team pool row. Status: "v1: 50 teams, 10 held out; library v0: 1063 sets; per-game resampling (T17)". Code: add `worker/pool/`.
-- **decisions.md, D4.** After "Keep team structure: Mega/Z count, Stealth Rock setter, hazard removal.", add: "Structure is kept on the whole team, not per mon: Mega and Z-Crystal counts, and whether some mon sets Stealth Rock and whether some mon removes hazards. Where that leaves a mon only its own set (0.8% of draws in pool v1; Excadrill on every draw), the set stays (the user's call, 2026-11-30; T17)."
+- **decisions.md, D4.** After "Keep team structure: Mega/Z count, Stealth Rock setter, hazard removal.", add: "Structure is kept on the whole team, not per mon: Mega and Z-Crystal counts, and whether some mon sets Stealth Rock and whether some mon removes hazards. Where that leaves a mon of a species with several library sets only its own set (0.8% of marked draws in pool v1; Excadrill on every draw), the set stays (the user's call, 2026-11-30; T17)."
