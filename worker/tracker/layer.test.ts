@@ -306,6 +306,25 @@ test('a charge turn: the two-turn volatiles while charging, none when the charge
 	}
 });
 
+test('a charged move aborted by a confusion self-hit leaves no charge volatiles', () => {
+	const r = new Run(`
+		Mew @ Leftovers
+		Ability: Synchronize
+		EVs: 252 Spe
+		- Confuse Ray
+		- Splash`, `
+		Talonflame
+		Ability: Flame Body
+		- Fly
+		- Splash`, 'conf-1');
+	r.step(['move 1', 'move 1']);
+	assert.ok(r.sim(1, 'Talonflame').volatiles.twoturnmove, 'charging');
+	r.step(['move 2', 'move 1']);
+	assert.ok(r.game.battle.log.some(l => /^\|-damage\|p2a: Talonflame\|[^|]*\|\[from\] confusion$/.test(l)), 'hit itself');
+	assert.deepEqual(Object.keys(r.sim(1, 'Talonflame').volatiles), ['confusion']);
+	for (const view of [0, 1] as const) assert.deepEqual(Object.keys(r.both(1, 'Talonflame', view)[1].volatiles), ['confusion'], `view ${view}`);
+});
+
 test('a Future Sight whose target fainted is no longer pending', () => {
 	const r = new Run(`
 		Slowking @ Leftovers
@@ -351,6 +370,21 @@ test('both sides\' Future Sight due, one target fainted: the failed one is remov
 	assert.ok(r.game.battle.sides.every(s => !s.slotConditions[0].futuremove));
 	for (const view of [0, 1] as const) {
 		assert.ok(!r.layer[view].p1.sideConditions.futuresight && !r.layer[view].p2.sideConditions.futuresight, `view ${view}`);
+	}
+});
+
+test('a Z-Wish is a pending Wish', () => {
+	const r = new Run(`
+		Vaporeon @ Normalium Z
+		Ability: Water Absorb
+		- Wish
+		- Splash`, blissey);
+	r.step(['move 1 zmove', 'move 3']);
+	assert.ok(r.game.battle.log.some(l => l.startsWith('|move|p1a: Vaporeon|Z-Wish')));
+	assert.ok(r.game.battle.sides[0].slotConditions[0].wish);
+	for (const view of [0, 1] as const) {
+		assert.ok(!r.raw[view].p1.sideConditions.wish, `view ${view}`);
+		assert.ok(r.layer[view].p1.sideConditions.wish, `view ${view}`);
 	}
 });
 

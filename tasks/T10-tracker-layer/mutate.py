@@ -14,6 +14,8 @@ M = {
  'prepare': ("if (p && move?.flags.charge) {", "if (false) {"),
  'anim': ("if (p && move && p.volatiles.twoturnmove && p.volatiles[move.id]) {", "if (false) {"),
  'hint': ("if (side) side.removeSideCondition(id as ID);", ";"),
+ 'confusion': ("if (p && p.volatiles.twoturnmove) {", "if (false) {"),
+ 'zwish': ("const name = parts[3]?.startsWith('Z-') ? parts[3].slice(2) : parts[3];", "const name = parts[3];"),
  'hintside': ("due.find(s => !s.foe.active[0]) ?? due[0]", "due[0]"),
  'healused': ("if (id) after = () => p.side.removeSideCondition(id as ID);", ";"),
  'ppcap': ("if ('maxpp' in m && typeof m.ppUsed === 'number' && m.ppUsed > m.maxpp) m.ppUsed = m.maxpp;", ";"),

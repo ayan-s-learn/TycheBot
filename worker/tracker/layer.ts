@@ -138,7 +138,9 @@ export class Tracker extends Battle {
 			break;
 		}
 		case 'move': {
-			const p = this.getPokemon(parts[2] as any), move = this.gen.moves.get(parts[3]);
+			// A status Z-Move shows as `Z-<move>`.
+			const name = parts[3]?.startsWith('Z-') ? parts[3].slice(2) : parts[3];
+			const p = this.getPokemon(parts[2] as any), move = this.gen.moves.get(name);
 			if (!p || !move) break;
 			// A damaging Z-Move is recorded under its own name; its base move isn't shown.
 			if (move.isZ) after = () => { p.moveSlots = p.moveSlots.filter(s => !this.gen.moves.get(s.id)?.isZ); };
@@ -168,6 +170,18 @@ export class Tracker extends Battle {
 			} else {
 				const id = { '[from] move: Wish': 'wish', '[from] move: Healing Wish': 'healingwish', '[from] move: Lunar Dance': 'lunardance' }[from];
 				if (id) after = () => p.side.removeSideCondition(id as ID);
+			}
+			break;
+		}
+		case '-damage': {
+			// Hitting itself in confusion aborts a charged move, with no `cant` line to end the charge volatiles.
+			const p = parts[4] === '[from] confusion' && this.getPokemon(parts[2] as any);
+			if (p && p.volatiles.twoturnmove) {
+				after = () => {
+					for (const id in p.volatiles) {
+						if (id === 'twoturnmove' || this.gen.moves.get(id)?.flags.charge) p.removeVolatile(id as ID);
+					}
+				};
 			}
 			break;
 		}
