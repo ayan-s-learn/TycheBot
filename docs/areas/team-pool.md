@@ -59,6 +59,24 @@ The sets are Smogon's analysis sets with every option expanded (moves, items, ab
 
 Weights are concentrated: the median species' top set holds 42% of its weight, and 332 sets hold under 1% of their species' weight. All 1063 were recomputed independently from the raw stats (T12, Result).
 
+## Resampling
+
+D4's per-game set resampling, built by T17 (2026-11-30). `worker/pool/resample.ts`: `resample(team, library, seed)` returns `{ team, replaced }`; `loadSets(path)` reads a `species_sets.json`'s `species`.
+
+- Each mon is marked with probability 1/2. The marked mons' sets are then drawn by weight from their species' library sets (uniformly if all weigh 0), jointly, conditioned on the team keeping its structure: the Mega count, the Z-Crystal count, whether some mon has Stealth Rock, and whether some mon has hazard removal. These are the library's `tags`. `tagsOf` computes them for the team's own sets, and its test checks it agrees with `tags` on all 1063 library sets.
+- A marked mon may draw its own set, and its own set always keeps the structure, so every marked subset has a draw and the share marked stays 1/2.
+- The conditional is sampled exactly: a forward pass over the 196 structure states, then a backward draw. Rejection sampling failed: on one team it found no draw in 10,000 tries, because Pelipper was the team's only hazard remover and its Defog sets are rare in the library.
+- A marked mon's string becomes the library's packed set, and unmarked mons keep the team's string. The result is deterministic in the seed. A marked mon whose species has no library set throws. Every training-team species has sets (`check-library.ts`). Held-out teams aren't resampled, since eval plays the pool's teams as given.
+- In dealing: `Env`'s `resample` (a library from `loadSets`) passes each pool game through `resampleGame` (`worker/sim/battles.ts`), which resamples each team from `seedOf('sets', ...parts, side)`. Games from a `games` schedule play as given. Both entry points take `resample`, a `species_sets.json` path ([env-workers](env-workers.md), Transport). It is off by default.
+
+**What keeping structure costs** (pool v1's training teams, library v0; [T17](../../tasks/T17-set-resampling/README.md), Result):
+
+- 0.5006 of mons are marked, and 0.4254 change set (0.85 of marked mons).
+- Per species, the total variation between the library's weights and what the draws give: median 0.0015, and over 0.10 on 25 of 73 species (Tornadus-Therian 0.55, Sinistcha 0.50, Skarmory 0.40, Heatran 0.37, Excadrill 0.36). The Mega and Z counts alone put 14 species over 0.10, and the hazard flags alone 13.
+- Structure leaves a mon only its own set on 0.8% of marked draws: Excadrill on every draw, Skarmory on 25%, Iron Valiant 8.3%, Great Tusk 2.3% and Kingambit 2.1%. On those draws, Team Preview still identifies the set. Aerodactyl, Thundurus-Therian and Blaziken never change either, because each has only one library set.
+
+`tasks/T17-set-resampling/` holds the checks: `stats.ts`, `validate.ts`, `games.ts` and `constraints.ts` (T17, Outputs).
+
 ## Validating
 
 From the root, after setup (AGENTS.md, Conventions):

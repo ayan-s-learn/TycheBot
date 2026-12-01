@@ -29,6 +29,13 @@
 ## Progress
 
 ```text
+State: blocked (stop condition: keeping structure leaves Excadrill, Skarmory and Iron Valiant only their own set on over 5% of their draws; needs the user's or a replan's call on D4, Result)
+Verified: every acceptance check passes at 4353847 + this branch, Showdown 29f2d99, pool v1, library v0 (Result)
+Pending: nothing, unless D4's structure rule changes
+Next: if the pins are accepted, set State to done and open the PR. If D4 changes, change `structure` in worker/pool/resample.ts, rerun the four scripts under Outputs, and update Result and team-pool.md (Resampling)
+```
+
+```text
 State: active
 Verified: nothing yet
 Pending: all acceptance checks
@@ -37,6 +44,40 @@ Next: write worker/pool/resample.ts and its tests, then wire it into drawGame be
 
 ## Result
 
+**Stop condition met.** Keeping structure leaves a mon only its own set, so Team Preview still identifies it, on more than 5% of draws for three species: Excadrill on every draw (the Z count: its only non-Z library set is its own), Skarmory on 25% (the hazard flags) and Iron Valiant on 8.3% (the Z count: its own set is the library's only Z set). Over all marked draws it is 0.8%. The brief's stop condition was framed for a per-mon draw that can run out of eligible sets. This design never runs out, since a mon's own set always keeps the structure, but those three species get the outcome the condition was meant to catch. Everything else is done. The options are to accept the pins under D4 as decided (my recommendation: 0.8% of draws, and the brief's own reading of D4), or to loosen D4's structure rule. Neither constraint alone removes all the pins (`constraints.ts`, below).
+
+**Design.** Each mon is marked with probability 1/2. Then the marked mons' sets are drawn jointly by weight, conditioned on the team's structure: its Mega and Z-Crystal counts, and whether some mon has Stealth Rock and whether some mon has hazard removal (team-pool.md, Resampling). Conditioning on the whole team skews the draws less than requiring each mon to keep its own tags, under which a team's only Stealth Rock setter would always keep Stealth Rock. Marking comes first, so the share marked isn't pulled below 1/2, which was the brief's Watch-for. The sampler is exact, since rejection sampling failed (team-pool.md, Resampling). `drawGame`'s signature is unchanged because `worker/obs/leak.test.ts`, outside this task's paths, calls it with variadic parts. `resampleGame` sits beside it, and `Env` applies it when `resample` is set.
+
+**Acceptance checks** (Node 24.22.3, Showdown `29f2d99`, pool v1's 40 training teams, library v0):
+
+| Check | Result | Command |
+|---|---|---|
+| Structure kept, share marked | 100,000 teams: structure changed on 0. Marked 0.5006 of mons, and the set changed on 0.4254 (0.8498 of marked) | `node tasks/T17-set-resampling/stats.ts` |
+| Validation | 10,000 teams: 0 failed, with `validate-pool.ts`'s checks (`problems` in `scripts/pool/showdown.ts`) | `node tasks/T17-set-resampling/validate.ts` |
+| Frequencies against the conditional | Each draw is compared with D4's conditional, enumerated by brute force per (team, marked mons) independently of the forward pass. Summed over the 73 species, the total variation is 1.185, against 1.123 for multinomial samples of the same sizes, so the sampler matches it within sampling error | `stats.ts` |
+| Skew from the library's weights | Exact per species: median 0.0015. It is over 0.05 on 28 species and over 0.10 on 25. The largest: Tornadus-Therian 0.547, Sinistcha 0.499, Skarmory 0.404, Heatran 0.369, Excadrill 0.362, Volcarona 0.329, Tapu Lele 0.308, Pelipper 0.302. The full table is in `evidence/stats.txt` | `stats.ts` |
+| Which constraint skews | With every marked subset equally likely: in full, 25 species are over 0.10, with a draw-weighted mean of 0.104. Mega and Z counts alone: 14 species, 0.057. Hazard flags alone: 13 species, 0.059. Draws left only their own set: 0.78%, 0.57% and 0.10% | `node tasks/T17-set-resampling/constraints.ts` |
+| Same seed, same team; option off unchanged | `worker/pool/resample.test.ts` (4 tests). `node --test 'worker/**/*.test.ts'`: 41 of 41 pass, including the 37 from before, unchanged. `uv run pytest`: 35 of 35. `tsc -p tsconfig.json` passes | as given |
+| Games through `Env` | 200 random-player games at record version 2 with `resample` on: 0 truncated, 29,195 decisions, 0 `[Invalid choice]`, 0 `[Unavailable choice]`, 0 other errors sent to a player, and 0 `noPrior` | `node tasks/T17-set-resampling/games.ts` |
+
+Resampling costs about 0.04 ms per team, roughly 0.1 ms per game against about 1 ms per decision. That was measured in one process on 20,000 teams at normal priority, not under the timing lock.
+
+**Limits.** The skew figures are for pool v1 and library v0, and change with either. `noPrior` is 0 in 200 games, which shows that resampled sets are library sets, not that D7's prior is right.
+
 ## Outputs
 
+From the root, after setup (AGENTS.md, Conventions), with `nvm use` in the same command:
+
+- `node tasks/T17-set-resampling/stats.ts [N]`: N resampled teams (default 100,000), seeds `seedOf('T17 stats', n)`. Writes `evidence/stats.txt`. It exits 1 if any team's structure changes. It takes about 100 s.
+- `node tasks/T17-set-resampling/validate.ts [N]`: the first N of those teams (default 10,000). Writes `evidence/validate.txt` and exits 1 on a failure.
+- `node tasks/T17-set-resampling/games.ts [N]`: N games through `Env` (default 200). Writes `evidence/games.txt` and exits 1 on an error, an `[Invalid choice]` or a `noPrior`.
+- `node tasks/T17-set-resampling/constraints.ts`: the exact skew and pins per structure variant. Writes `evidence/constraints.txt`.
+
+Each `evidence/*.txt` is the output of these commands at this branch's head, redirected.
+
 ## For integration
+
+- **env-workers.md, Transport,** after "Version 2's takes `library` (a `species_sets.json`), and `pool` only when there is no `games`.", add: "Either config takes `resample`, a `species_sets.json`: both teams of every game drawn from the pool are then resampled from it (D4; [team-pool](team-pool.md), Resampling). Games from `games` play as given. Off when absent. Python passes it in `extra`."
+- **env-workers.md, Code:** in the `worker/sim/battles.ts` row, after "`drawGame`: seeds and teams from (run seed, worker, game).", add "`resampleGame`: a game's two teams resampled (D4), each from a seed from the same parts." In the `worker/skeleton/env.ts` row, add "`resample` (a library from `worker/pool/resample.ts`'s `loadSets`) resamples pool games' sets."
+- **AGENTS.md, Areas,** the Team pool row. Status: "v1: 50 teams, 10 held out; library v0: 1063 sets; per-game resampling (T17)". Code: add `worker/pool/`.
+- **decisions.md, D4,** only if the pins are accepted. After "Keep team structure: Mega/Z count, Stealth Rock setter, hazard removal.", add: "Structure is kept on the whole team, not per mon: Mega and Z-Crystal counts, and whether some mon sets Stealth Rock and whether some mon removes hazards. Where that leaves a mon only its own set (0.8% of draws in pool v1; Excadrill on every draw), the set stays (the user's call, <date>; T17)."

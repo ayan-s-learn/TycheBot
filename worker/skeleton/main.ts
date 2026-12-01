@@ -5,8 +5,9 @@
 // times the transport alone. With `games`, a list of {seed, teams}, game i plays games[i] (the eval runner's
 // schedule, tyche/eval/run.py), and the worker plays no more once the list is done. With `maskCheck`, it tries every
 // action of every decision on a copy of the battle before applying any (worker/eval/probe.ts), and adds the
-// counts to its stats frame.
+// counts to its stats frame. With `resample`, a species_sets.json, pool games' sets are resampled from it (D4).
 import { MaskCheck } from '../eval/probe.ts';
+import { loadSets } from '../pool/resample.ts';
 import { PIN } from '../sim/showdown.ts';
 import { type GameSpec, loadPool } from '../sim/battles.ts';
 import { Env } from './env.ts';
@@ -16,7 +17,7 @@ import { VOCAB } from './vocab.ts';
 
 interface Config {
 	worker: number, battles: number, seed: string | number, pool: string, turnCap: number, fds: [number, number], echo?: number,
-	games?: GameSpec[], maskCheck?: boolean,
+	games?: GameSpec[], maskCheck?: boolean, resample?: string,
 }
 const cfg: Config = JSON.parse(process.argv[2]);
 const pipe = new Pipe(...cfg.fds);
@@ -78,6 +79,7 @@ if (cfg.echo) {
 		log: msg => process.stderr.write(`worker ${cfg.worker}: ${msg}\n`),
 		// Past the list, games[id] is undefined, and the slot closes.
 		games: games && (id => games[id]),
+		resample: cfg.resample ? loadSets(cfg.resample) : undefined,
 	});
 	const check = cfg.maskCheck ? new MaskCheck() : null;
 	let ended = env.ended.slice();
