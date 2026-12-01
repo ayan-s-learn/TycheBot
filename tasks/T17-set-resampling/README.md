@@ -31,8 +31,8 @@
 ```text
 State: done
 Verified: every acceptance check passes (Result). The user accepted the structure pins under D4 as written (2026-11-30)
-Pending: review (workflow.md, Task session, step 7)
-Next: apply review fixes, then add the Reviewed: line
+Pending: review pass 2 (workflow.md, Task session, step 7). Pass 1 (Opus, high, 2026-11-30) found no code bugs; its doc fixes and a seed type fix are in 620f21a
+Next: run pass 2, apply its fixes, then add the Reviewed: line
 ```
 
 ```text
