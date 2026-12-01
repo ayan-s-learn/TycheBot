@@ -18,7 +18,7 @@ const env = new Env({
 	record: 2, library: new Library(path), resample: loadSets(path),
 	log: msg => errors.push(msg),
 });
-const prng = new PRNG([1, 7, 1, 7]);
+const prng = new PRNG('1,7,1,7');
 const t0 = performance.now();
 while (env.counts.games < N) {
 	for (const slot of env.slots) {
