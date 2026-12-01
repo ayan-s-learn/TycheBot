@@ -33,7 +33,7 @@ State: done
 Verified: every acceptance check passes (Result), rerun after the review fixes: 37 of 37 Node tests, tsc, stats.ts and games.ts with output unchanged but timings. The user accepted the structure pins under D4 as written (2026-11-30)
 Pending: nothing
 Next: a planning session integrates it (For integration)
-Reviewed: passes 1 and 2 (Opus, high, 2026-11-30), neither found a code bug; fixes in 620f21a and 075f4ab. The user's own review isn't recorded here
+Reviewed: user, passes 1 and 2 (Opus, high, 2026-11-30), neither found a code bug; fixes in 620f21a, 075f4ab and 922e905. A delta pass on those fixes found the code clean; its doc fixes are in 56cf193
 ```
 
 ```text
