@@ -128,10 +128,12 @@ export class Tracker extends Battle {
 		}
 		case '-hint': {
 			// A future attack whose target fainted fails with only a hint. The client keeps it on the user's side
-			// (where -start puts it) until a -end that never comes. The due one has 1 turn left.
+			// (where -start puts it) until a -end that never comes. The due one has 1 turn left; if both sides' are due,
+			// the failed one's target has fainted, and its faint line came first.
 			const m = FUTURE_FAILED.exec(parts[2] ?? '');
 			const id = m && (m[1] === 'Future Sight' ? 'futuresight' : 'doomdesire');
-			const side = id && this.sides.find(s => (s.sideConditions[id]?.minDuration ?? 9) <= 1);
+			const due = id ? this.sides.filter(s => (s.sideConditions[id]?.minDuration ?? 9) <= 1) : [];
+			const side = due.find(s => !s.foe.active[0]) ?? due[0];
 			if (side) side.removeSideCondition(id as ID);
 			break;
 		}

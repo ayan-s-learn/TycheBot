@@ -36,6 +36,13 @@
 
 ## Progress
 
+### 2026-11-30, review pass 1
+
+State: done
+Verified: pass 1 (an independent Opus agent) found no regressions, leaks or failing checks. Its findings, applied: three fixes had no test (clearing a pending Healing Wish, Lunar Dance or Wish at its heal; the Pressure PP cap; Regenerator's suppression check), now tested, with Lunar Dance's path as well; with both sides' Future Sight due and one target fainted, the hint removed the first side's, now the side whose target's slot is empty; the notes overstated the PP cap, now reworded. `layer.test.ts` 22 of 22, `mutate.py` 24 removals each caught, all Node tests, pytest, tsc and `check.ts 1000` rerun (Result).
+Pending: review pass 2.
+Next: apply pass 2's fixes, then the final entry with the `Reviewed:` line.
+
 ### 2026-11-29, session 1 (end)
 
 State: done
@@ -61,14 +68,14 @@ Beyond T08's list:
 
 On "tracks the sleep and toxic counters, which the client doesn't" (brief): the client counts both (`cant ... slp`, and `|upkeep|` for toxic). The errors were the heal reset and the missing cap, both T08's, plus the Rest case above. The layer's counters match the sim's (`startTime - time`, `stage`) at every decision of `check.ts`'s 1,000 games.
 
-Tests (`worker/tracker/layer.test.ts`, 18): one per fix, each a fixed-seed scripted game in which the raw client's field differs from the sim's at a chosen decision and the layer's matches. Removing each fix in turn from `layer.ts` (`mutate.py`, 20 removals) failed that fix's test every time. The layer's partial Illusion handling is T08's `edge-red/layer.ts` logic, kept untested (brief).
+Tests (`worker/tracker/layer.test.ts`, 22): fixed-seed scripted games. For each fix, the raw client's field differs from the sim's at a chosen decision and the layer's matches; two more guard the layer's own logic (Regenerator suppressed, both sides' Future Sight due). Removing each fix in turn from `layer.ts` (`mutate.py`, 24 removals) failed that fix's test every time. The Wish's removal at its heal line has no test of its own: the end-of-turn removal clears it before the next decision anyway. The layer's partial Illusion handling is T08's `edge-red/layer.ts` logic, kept untested (brief).
 
 ### Acceptance checks
 
-- **Per-fix tests pass:** `node --test 'worker/**/*.test.ts'`, 51 of 51, including T16's leak test and record tests. No expectation in `record.test.ts` or `calcs.test.ts` needed changing.
+- **Per-fix tests pass:** `node --test 'worker/**/*.test.ts'`, 55 of 55 (51 before review pass 1), including T16's leak test and record tests. No expectation in `record.test.ts` or `calcs.test.ts` needed changing.
 - **No throws and no type outside the allowlist:** `node tasks/T10-tracker-layer/check.ts 1000` (`check.json`): 0 games with a throw on T04's 1,100 replays (spectator view) and on 1,000 random-player games between all 50 v1 teams, each player's view (2,000 player-games, 141,700 decisions). Ignored types seen: hit results (`-supereffective`, `-resisted`, `-crit`, `-miss`, `-hitcount`, `-zbroken`), `-message`, `-fieldactivate`, `win`, timestamps, blank lines and room lines (`j`, `l`, `n`, `raw`, `badge`, `uhtml`).
 - On the same games, `check.ts` compares fields the fixes touch with the sim at each decision (observation-builder, Tracker layer): 7 mismatches for the layer, all own bench PP after a Z-Move user was forced out (T20), against 395,956 for the raw client, 363,592 of them duplicate or misnamed own move slots.
-- **Existing tests with the layer swapped in:** the 51 Node tests above, and `uv run pytest`, 35 of 35.
+- **Existing tests with the layer swapped in:** the Node tests above, and `uv run pytest`, 35 of 35.
 - **T14's committed eval outputs:** reran with T14's commands (T14, Outputs) into a scratch folder. `random-random` and `max-damage-random` are identical. `skeleton-random` won 954 of 1,000 (committed 956) and `skeleton-max-damage` 238 (committed 242), each inside the other's 95% interval: T09's checkpoint reads record version 1, whose PP and volatiles come from the tracker. The mask check still passes (0 masked out, 0 invalid, 0 ignored); its sampled requests differ slightly (17,148 move requests against 17,134), since the skeleton policy is one of its sources. The committed files are T14's and were not changed.
 - **`tsc -p tsconfig.json` passes.**
 

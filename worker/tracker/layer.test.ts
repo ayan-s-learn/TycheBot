@@ -329,6 +329,31 @@ test('a Future Sight whose target fainted is no longer pending', () => {
 	}
 });
 
+test('both sides\' Future Sight due, one target fainted: the failed one is removed', () => {
+	const r = new Run(`
+		Mew @ Leftovers
+		Ability: Synchronize
+		- Future Sight
+		- Splash
+		- Memento
+
+		Blissey @ Leftovers
+		Ability: Serene Grace
+		- Splash`, `
+		Slowking @ Leftovers
+		Ability: Own Tempo
+		- Future Sight
+		- Splash`);
+	r.step(['move 1', 'move 1'], ['move 2', 'move 2'], ['move 3', 'move 2'], ['switch 2', null]);
+	const log = r.game.battle.log;
+	assert.ok(log.some(l => l.startsWith('|-hint|Future Sight did not hit because the target is fainted')));
+	assert.ok(log.some(l => l.startsWith('|-end|p2a: Slowking|move: Future Sight')));
+	assert.ok(r.game.battle.sides.every(s => !s.slotConditions[0].futuremove));
+	for (const view of [0, 1] as const) {
+		assert.ok(!r.layer[view].p1.sideConditions.futuresight && !r.layer[view].p2.sideConditions.futuresight, `view ${view}`);
+	}
+});
+
 test('a pending Wish, which ends without a line at full HP', () => {
 	const r = new Run(`
 		Vaporeon @ Leftovers
@@ -348,26 +373,38 @@ test('a pending Wish, which ends without a line at full HP', () => {
 	for (const view of [0, 1] as const) assert.ok(!r.layer[view].p1.sideConditions.wish, `view ${view}`);
 });
 
-test('a pending Healing Wish, kept while the mon that comes in is at full HP', () => {
-	const r = new Run(`
-		Mew @ Leftovers
-		Ability: Synchronize
-		- Healing Wish
+for (const [move, id] of [['Healing Wish', 'healingwish'], ['Lunar Dance', 'lunardance']] as const) {
+	test(`a pending ${move}, kept through a full-HP switch-in and gone once used`, () => {
+		const r = new Run(`
+			Mew @ Leftovers
+			Ability: Synchronize
+			- ${move}
 
-		Blissey @ Leftovers
-		Ability: Serene Grace
-		- Splash`, blissey);
-	const pending = () => !!r.game.battle.sides[0].slotConditions[0].healingwish;
-	r.step(['move 1', 'move 3']);
-	assert.ok(pending(), 'pending at the forced switch');
-	for (const view of [0, 1] as const) {
-		assert.ok(!r.raw[view].p1.sideConditions.healingwish, `view ${view}`);
-		assert.ok(r.layer[view].p1.sideConditions.healingwish, `view ${view}`);
-	}
-	r.step(['switch 2', null]);
-	assert.ok(pending(), 'still pending after a full-HP switch-in');
-	for (const view of [0, 1] as const) assert.ok(r.layer[view].p1.sideConditions.healingwish, `view ${view}`);
-});
+			Blissey @ Leftovers
+			Ability: Serene Grace
+			- Splash
+
+			Chansey @ Eviolite
+			Ability: Natural Cure
+			- Splash`, blissey);
+		const pending = () => !!r.game.battle.sides[0].slotConditions[0][id];
+		const layer = (view: 0 | 1) => !!r.layer[view].p1.sideConditions[id];
+		r.step(['move 1', 'move 3']);
+		assert.ok(pending(), 'pending at the forced switch');
+		for (const view of [0, 1] as const) {
+			assert.ok(!r.raw[view].p1.sideConditions[id], `view ${view}`);
+			assert.ok(layer(view), `view ${view}`);
+		}
+		// Blissey comes in at full HP and keeps it pending; Seismic Toss; Chansey (full HP) in; Blissey back in, healed.
+		r.step(['switch 2', null], ['move 1', 'move 2'], ['switch 3', 'move 3']);
+		assert.ok(pending(), 'still pending after full-HP switch-ins');
+		for (const view of [0, 1] as const) assert.ok(layer(view), `view ${view}`);
+		r.step(['switch 3', 'move 3']); // the request lists the active first: Chansey, Mew, Blissey
+		assert.ok(r.game.battle.log.some(l => l.endsWith(`[from] move: ${move}`)));
+		assert.ok(!pending());
+		for (const view of [0, 1] as const) assert.ok(!layer(view), `view ${view}`);
+	});
+}
 
 test('Gastro Acid\'s volatile', () => {
 	const r = new Run(`
@@ -440,6 +477,48 @@ test('Regenerator\'s heal on switching out, estimated for a species with no othe
 	// The player's own mon: the request has its HP.
 	const own = r.mon(r.layer[1], 1, 'Tornadus');
 	assert.equal(own.hp, sim.hp);
+});
+
+test('no Regenerator estimate while Gastro Acid suppresses it', () => {
+	const r = new Run(`
+		Mew @ Leftovers
+		Ability: Synchronize
+		- Seismic Toss
+		- Gastro Acid
+		- Splash`, `
+		Tornadus-Therian @ Leftovers
+		Ability: Regenerator
+		- Splash
+
+		Blissey @ Leftovers
+		Ability: Serene Grace
+		- Splash`);
+	r.step(['move 1', 'move 1'], ['move 2', 'move 1'], ['move 3', 'switch 2']);
+	const sim = r.sim(1, 'Tornadus'), truth = sim.hp / sim.maxhp;
+	const layer = r.mon(r.layer[0], 1, 'Tornadus');
+	assert.ok(layer.hp / layer.maxhp - truth >= 0 && layer.hp / layer.maxhp - truth < 0.0125, `layer ${layer.hp}/${layer.maxhp}, sim ${truth}`);
+});
+
+test('Pressure on a move\'s last PP: the count stops at its max', () => {
+	const r = new Run(`
+		Machamp
+		Ability: No Guard
+		Level: 1
+		- Close Combat`, `
+		Blissey @ Leftovers
+		Ability: Serene Grace
+		- Splash
+
+		Corviknight @ Leftovers
+		Ability: Pressure
+		- Splash`);
+	// One use into Blissey, then four into Corviknight's Pressure: 1 + 2 + 2 + 2 + 1 of 8.
+	r.step(['move 1', 'move 1'], ['move 1', 'switch 2'], ['move 1', 'move 1'], ['move 1', 'move 1'], ['move 1', 'move 1']);
+	const slot = r.sim(0, 'Machamp').moveSlots[0];
+	assert.equal(slot.pp, 0);
+	const request = r.game.battle.sides[0].activeRequest as any;
+	assert.deepEqual(request.active[0].moves.map((m: any) => m.id), ['struggle']);
+	assert.equal(r.mon(r.layer[0], 0, 'Machamp').moveSlots[0].ppUsed, slot.maxpp);
 });
 
 test('a message type outside the allowlist throws, naming it', () => {

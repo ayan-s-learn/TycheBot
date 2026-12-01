@@ -120,14 +120,14 @@ What the tests cover (AGENTS.md, Conventions: Tests):
 
 `worker/tracker/layer.ts` ([T10](../../tasks/T10-tracker-layer/README.md), 2026-11-29): `Tracker`, a subclass of @pkmn/client 0.7.4's `Battle`, which `newClient` returns. It puts its own `Pokemon` subclass in through the client's `Side` provider; the package is unchanged. Its constructor takes the client's first two arguments: the `Generations` and the player's side, or null for the spectator's stream.
 
-It fixes, each with a test in `worker/tracker/layer.test.ts` where the raw client differs from the sim and the layer matches it (each test fails with its fix removed):
+It fixes the following. Each fix has a test in `worker/tracker/layer.test.ts` where the raw client differs from the sim and the layer matches it, and the layer's own guards (Regenerator suppressed, both sides' Future Sight due) have tests where it matches the sim. Each test fails with its fix removed (`tasks/T10-tracker-layer/mutate.py`).
 - **Move slots:** request slots get the move's name and `virtual: false`, request ids (`return102`, `hiddenpowerfire`) become moves (`return`, `hiddenpower`), and duplicates merge. `rememberMove` then counts PP on the one slot, so own bench mons' PP is the sim's.
 - **A request listing a move without PP** (locked move, recharge, Struggle) keeps the active's slots instead of emptying them.
-- **Pressure:** the client compares the foe's ability id with `'Pressure'`, so it never counted the extra PP. The layer counts it, capped at the move's max.
+- **Pressure:** the client compares the foe's ability id with `'Pressure'`, so it never counted the extra PP. The layer counts it, capped at the move's max where the slot came from a request (own mons); an opposing move's count can go one past its max, which the builder's PP fraction floors at 0.
 - **`megaUsed` and `zUsed`** per side, from `-mega` and `-zpower`. They survive a fainted Mega's revert. A damaging Z-Move's name is kept out of the mon's moves.
 - **Counters:** a `-heal` without `[from]` (Recover, Roost, Leech Seed's silent heal) no longer zeroes the sleep and toxic counters, any status other than toxic (Rest) clears the toxic counter, and the toxic counter stops at 15.
 - **Charge turns:** `-prepare` of a charge move adds `twoturnmove` and the move's volatile until the mon's next move; `-anim` (sun, Power Herb) removes them. Chilly Reception's `-prepare` adds nothing.
-- **Future attacks:** a Future Sight or Doom Desire whose target fainted, shown only by a `-hint`, is removed.
+- **Future attacks:** a Future Sight or Doom Desire whose target fainted, shown only by a `-hint`, is removed. If both sides' are due that turn, it is the one whose target's slot is empty (the faint line comes first).
 - **Pending slot effects** in `sideConditions`, as the client keeps Future Sight: `wish` until its heal or the end of the next turn, `healingwish` and `lunardance` until their heal (gen 9 keeps them through a full-HP switch-in).
 - **Volatiles:** `gastroacid` at `-endability`, which only Gastro Acid sends at the pin; Yawn kept through another status, as the sim keeps it.
 - **`types`** includes a type added by Forest's Curse or Trick-or-Treat, as the sim's `getTypes()` does. The record's two slots drop it for a dual-type mon.
