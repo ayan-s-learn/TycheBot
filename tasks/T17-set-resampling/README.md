@@ -63,7 +63,7 @@ Next: if the pins are accepted, set State to done and open the PR. If D4 changes
 
 Resampling took about 0.04 ms per team in a one-off loop of 20,000 calls in this session (one process, normal priority, not under the timing lock, not committed), negligible beside a game's decisions.
 
-**Limits.** The skew figures are for pool v1 and library v0, and change with either. `resample` throws when some marked subset has no draw that keeps the structure: never on v1's training teams, but on 50% and 60% of seeds for two held-out teams (team-pool.md, Resampling), so held-out teams can't be resampled with library v0. `noPrior` is 0 in 200 games, which shows that resampled sets are library sets, not that D7's prior is right.
+**Limits.** The skew figures are for pool v1 and library v0, and change with either. `resample` throws when some marked subset has no draw that keeps the structure: never on v1's training teams, but on 50% and 62.5% of seeds for two held-out teams (team-pool.md, Resampling), so held-out teams can't be resampled with library v0. `noPrior` is 0 in 200 games, which shows that resampled sets are library sets, not that D7's prior is right.
 
 ## Outputs
 
